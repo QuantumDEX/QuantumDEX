@@ -10,6 +10,7 @@ import { BlueprintGrid } from "@/components/landing/BlueprintGrid";
 import { PairsDirectory } from "@/components/landing/PairsDirectory";
 import { PairBuilderSection } from "@/components/landing/PairBuilderSection";
 import { AssetsRoadmapSection } from "@/components/landing/AssetsRoadmapSection";
+import { OpenSourceSection } from "@/components/landing/OpenSourceSection";
 import { FaqFooterSection } from "@/components/landing/FaqFooterSection";
 import type { HealthResponse, PairsResponse } from "@/components/landing/types";
 
@@ -254,6 +255,9 @@ export default function LandingPage() {
 
       {/* SECTION 06 — SUPPORTED ELYSIUM ASSETS + NEXT UP ROADMAP GRID */}
       <AssetsRoadmapSection pairsData={pairsData} />
+
+      {/* OPEN-SOURCE CONTRIBUTOR CALLOUT */}
+      <OpenSourceSection />
 
       {/* SECTION 07 — FAQ ACCORDION + FULL-BLEED PIXEL-NOISE FOOTER */}
       <FaqFooterSection health={health} />

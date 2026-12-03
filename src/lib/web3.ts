@@ -91,6 +91,10 @@ export function getPublicContractConfig() {
   const qntmTokenCa = cleanAddress(process.env.NEXT_PUBLIC_QNTM_TOKEN_CA);
   const socialXUrl =
     process.env.NEXT_PUBLIC_QNTM_X_URL?.trim() || "https://x.com/QntmDex";
+  const githubUrl = (
+    process.env.NEXT_PUBLIC_QNTM_GITHUB_URL?.trim() ||
+    "https://github.com/QuantumDEX/QuantumDEX"
+  ).replace(/\/+$/, "");
 
   return {
     vaultAddress,
@@ -98,6 +102,7 @@ export function getPublicContractConfig() {
     deployed: vaultAddress !== null && routerAddress !== null,
     qntmTokenCa,
     socialXUrl,
+    githubUrl,
   };
 }
 

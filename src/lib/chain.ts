@@ -93,6 +93,14 @@ export interface DeployedContractConfig {
   deployed: boolean;
 }
 
+export const DEFAULT_GITHUB_URL = "https://github.com/QuantumDEX/QuantumDEX";
+
+export function getPublicGithubUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_QNTM_GITHUB_URL?.trim() || DEFAULT_GITHUB_URL
+  ).replace(/\/+$/, "");
+}
+
 export function getContractAddresses(): DeployedContractConfig {
   const vaultAddress = parseConfiguredAddress(
     process.env.NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS

@@ -8,6 +8,7 @@ import {
   ELYSIUM_EXPLORER_URL,
   ELYSIUM_TOKENS,
   getContractAddresses,
+  getPublicGithubUrl,
 } from "@/lib/chain";
 import { WOTS_SPEC } from "@/lib/wots";
 
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 
 export default function DocsPage() {
   const { vaultAddress, routerAddress, deployed } = getContractAddresses();
+  const githubUrl = getPublicGithubUrl();
+  const contributingUrl = `${githubUrl}/blob/main/CONTRIBUTING.md`;
 
   return (
     <article className="docs-shell">
@@ -329,6 +332,47 @@ curl -s https://qntmdex.fun/api/quotes | jq .
 curl -s -X POST https://qntmdex.fun/api/verify \\
   -H "Content-Type: application/json" \\
   -d '{"digest":"0x...","pubSeed":"0x...","expectedRoot":"0x...","proof":{"leafIndex":0,"signature":["0x..."],"merklePath":["0x..."]}}'`}</pre>
+      </section>
+
+      {/* SECTION 6: OPEN SOURCE & SECURITY CONTRIBUTIONS */}
+      <section className="docs-section">
+        <div className="docs-contrib-callout">
+          <div className="docs-contrib-eyebrow">
+            <span>OPEN SOURCE &amp; SECURITY CONTRIBUTIONS</span>
+            <span>PUBLIC REPO // ZERO ECRECOVER AUTH</span>
+          </div>
+          <h2 className="docs-h2" style={{ marginTop: "8px" }}>
+            Open Source &amp; Security Contributions
+          </h2>
+          <p className="docs-p">
+            Every smart contract, Foundry test, and TypeScript WOTS+ parity vector
+            in Quantum DEX is open source and independently auditable. We welcome
+            gas optimizations on <code>WOTSPlusVerifier.sol</code>, XMSS/SPHINCS+
+            prototypes, Foundry fuzzing invariants, and market-maker tooling.
+          </p>
+          <div className="docs-contrib-actions">
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-desk-primary"
+            >
+              <span className="keycap keycap--emerald">G</span>
+              <span>View GitHub Repository</span>
+              <ExternalLink size={13} />
+            </a>
+            <a
+              href={contributingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-desk-secondary"
+            >
+              <span className="keycap keycap--cyan">C</span>
+              <span>Read CONTRIBUTING.md</span>
+              <ArrowRight size={13} />
+            </a>
+          </div>
+        </div>
       </section>
     </article>
   );

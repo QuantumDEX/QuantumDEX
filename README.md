@@ -118,8 +118,15 @@ curl -s https://qntmdex.fun/api/health
 | `NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS` | Deployed `QuantumQuoteVault` address |
 | `NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS` | Deployed `QuantumDexRouter` address |
 | `NEXT_PUBLIC_QNTM_X_URL` | Official X link (`https://x.com/QntmDex`) |
+| `NEXT_PUBLIC_QNTM_GITHUB_URL` | Official GitHub repository URL (`https://github.com/QuantumDEX/QuantumDEX`) |
 | `NEXT_PUBLIC_QNTM_TOKEN_CA` | Optional `$QNTM` token CA (leave blank pre-launch to render `CA · TBA` pill) |
 | `DATABASE_URL` | Optional Neon Postgres connection string for persistent RFQ quote storage |
+
+---
+
+## Contributing
+
+Quantum DEX is 100% open source. If you want to help harden on-chain crypto past Q-Day — from gas-golfing `WOTSPlusVerifier.sol` and prototyping XMSS/SPHINCS+ verifiers to expanding Foundry invariants and building market-making tooling — read [`CONTRIBUTING.md`](CONTRIBUTING.md) and browse [open issues](https://github.com/QuantumDEX/QuantumDEX/issues).
 
 ---
 

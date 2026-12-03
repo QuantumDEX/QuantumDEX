@@ -252,6 +252,30 @@ export function FaqFooterSection({ health }: FaqFooterSectionProps) {
                 <span>@QntmDex</span>
                 <ExternalLink size={11} />
               </a>
+
+              <a
+                href={publicConfig.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-link"
+                aria-label="Quantum DEX source code on GitHub"
+              >
+                <span className="keycap keycap--emerald">G</span>
+                <span>GitHub</span>
+                <ExternalLink size={11} />
+              </a>
+
+              <a
+                href={`${publicConfig.githubUrl}/issues`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-link"
+                aria-label="Contribute to Quantum DEX via GitHub Issues"
+              >
+                <span className="keycap keycap--chalk">P</span>
+                <span>Contribute</span>
+                <ExternalLink size={11} />
+              </a>
             </div>
           </div>
         </div>

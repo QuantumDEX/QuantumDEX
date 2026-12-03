@@ -199,6 +199,16 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
               <span className="keycap keycap--ink">X</span>
               <span>@QntmDex</span>
             </a>
+            <a
+              href={publicConfig.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-item"
+              aria-label="Official Quantum DEX repository on GitHub"
+            >
+              <span className="keycap keycap--ink">G</span>
+              <span>GitHub</span>
+            </a>
           </nav>
         </div>
 
@@ -351,6 +361,19 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
                   <span>@QntmDex</span>
                 </span>
                 <ExternalLink size={12} />
+              </a>
+              <a
+                href={publicConfig.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rail-x-link rail-gh-link"
+                aria-label="Explore Quantum DEX open-source repository on GitHub"
+              >
+                <span className="rail-x-left">
+                  <span className="keycap keycap--emerald">G</span>
+                  <span>Open Source · GitHub</span>
+                </span>
+                <ArrowUpRight size={13} />
               </a>
             </div>
 
