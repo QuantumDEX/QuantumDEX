@@ -83,6 +83,9 @@ export const CLIENT_TOKEN_MAP: Record<string, ClientTokenPreset> =
 
 const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
 
+export const DEFAULT_QUANTUM_LOCKER_ADDRESS: Address =
+  "0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500";
+
 function cleanAddress(raw: string | undefined): Address | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -94,6 +97,9 @@ function cleanAddress(raw: string | undefined): Address | null {
 export function getPublicContractConfig() {
   const vaultAddress = cleanAddress(process.env.NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS);
   const routerAddress = cleanAddress(process.env.NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS);
+  const lockerAddress =
+    cleanAddress(process.env.NEXT_PUBLIC_QUANTUM_LOCKER_ADDRESS) ??
+    DEFAULT_QUANTUM_LOCKER_ADDRESS;
   const qntmTokenCa = cleanAddress(process.env.NEXT_PUBLIC_QNTM_TOKEN_CA);
   const socialXUrl =
     process.env.NEXT_PUBLIC_QNTM_X_URL?.trim() || "https://x.com/QntmDex";
@@ -105,6 +111,7 @@ export function getPublicContractConfig() {
   return {
     vaultAddress,
     routerAddress,
+    lockerAddress,
     deployed: vaultAddress !== null && routerAddress !== null,
     qntmTokenCa,
     socialXUrl,

@@ -93,9 +93,13 @@ function parseConfiguredAddress(raw: string | undefined): Address | null {
   return trimmed;
 }
 
+export const DEFAULT_QUANTUM_LOCKER_ADDRESS: Address =
+  "0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500";
+
 export interface DeployedContractConfig {
   vaultAddress: Address | null;
   routerAddress: Address | null;
+  lockerAddress: Address;
   deployed: boolean;
 }
 
@@ -114,9 +118,13 @@ export function getContractAddresses(): DeployedContractConfig {
   const routerAddress = parseConfiguredAddress(
     process.env.NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS
   );
+  const lockerAddress =
+    parseConfiguredAddress(process.env.NEXT_PUBLIC_QUANTUM_LOCKER_ADDRESS) ??
+    DEFAULT_QUANTUM_LOCKER_ADDRESS;
   return {
     vaultAddress,
     routerAddress,
+    lockerAddress,
     deployed: vaultAddress !== null && routerAddress !== null,
   };
 }

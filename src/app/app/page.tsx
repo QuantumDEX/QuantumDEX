@@ -2,10 +2,11 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Layers, Lock, ShieldCheck, Zap } from "lucide-react";
+import { AlertCircle, Layers, Lock, Shield, ShieldCheck, Zap } from "lucide-react";
 import { useStageSync } from "@/components/Providers";
 import { TradeTab } from "@/components/terminal/TradeTab";
 import { VaultTab } from "@/components/terminal/VaultTab";
+import { LockerTab } from "@/components/terminal/LockerTab";
 import { PairsTab } from "@/components/terminal/PairsTab";
 import { VerifyTab } from "@/components/terminal/VerifyTab";
 import { ELYSIUM_CHAIN_ID, getPublicContractConfig } from "@/lib/web3";
@@ -14,7 +15,7 @@ import {
   loadStoredKeysetRecord,
 } from "@/lib/keysetStorage";
 
-type TabId = "trade" | "vault" | "pairs" | "verify";
+type TabId = "trade" | "vault" | "locker" | "pairs" | "verify";
 
 const TAB_CONFIG: Array<{
   id: TabId;
@@ -25,12 +26,19 @@ const TAB_CONFIG: Array<{
 }> = [
   { id: "trade", label: "Trade & RFQ Quotes", keycap: "T", keycapClass: "keycap--cyan", sceneIdx: 2 },
   { id: "vault", label: "Quantum Vault & Keyset", keycap: "V", keycapClass: "keycap--violet", sceneIdx: 3 },
+  { id: "locker", label: "Montra Locker", keycap: "L", keycapClass: "keycap--amber", sceneIdx: 3 },
   { id: "pairs", label: "Pair Factory", keycap: "P", keycapClass: "keycap--emerald", sceneIdx: 0 },
   { id: "verify", label: "Live WOTS+ Inspector", keycap: "W", keycapClass: "keycap--cyan", sceneIdx: 1 },
 ];
 
 function parseTab(raw: string | null): TabId {
-  if (raw === "vault" || raw === "pairs" || raw === "verify" || raw === "trade") {
+  if (
+    raw === "vault" ||
+    raw === "locker" ||
+    raw === "pairs" ||
+    raw === "verify" ||
+    raw === "trade"
+  ) {
     return raw;
   }
   return "trade";
@@ -106,6 +114,8 @@ function TerminalContent() {
               ? Zap
               : tab.id === "vault"
               ? Lock
+              : tab.id === "locker"
+              ? Shield
               : tab.id === "pairs"
               ? Layers
               : ShieldCheck;
@@ -136,6 +146,12 @@ function TerminalContent() {
       )}
       {activeTab === "vault" && (
         <VaultTab
+          keysetRecord={keysetRecord}
+          onKeysetUpdated={setKeysetRecord}
+        />
+      )}
+      {activeTab === "locker" && (
+        <LockerTab
           keysetRecord={keysetRecord}
           onKeysetUpdated={setKeysetRecord}
         />

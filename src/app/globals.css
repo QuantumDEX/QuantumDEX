@@ -256,6 +256,11 @@ textarea {
   color: #f7f8fa;
 }
 
+.keycap--amber {
+  background: var(--amber);
+  color: #090b0e;
+}
+
 .keycap--ink {
   background: #141619;
   color: #f2f4f0;
@@ -1238,6 +1243,244 @@ textarea {
 .chain-item--checksum {
   border-color: rgba(124, 92, 255, 0.55);
   color: #cfc4ff;
+}
+
+/* ==========================================================================
+   MONTRA TOKEN HARDENING / PQ LOCKER TAB
+   ========================================================================== */
+
+.locker-token-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  background: #080b0f;
+  border: 1px solid var(--stage-grid);
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  color: #b7bec8;
+}
+
+.locker-max-btn {
+  padding: 1px 6px;
+  background: rgba(0, 212, 255, 0.12);
+  border: 1px solid rgba(0, 212, 255, 0.45);
+  color: var(--cyan);
+  font-family: var(--font-mono), monospace;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.locker-max-btn:hover {
+  background: var(--cyan);
+  color: #050608;
+}
+
+.locker-step-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid rgba(45, 245, 152, 0.4);
+  background: rgba(45, 245, 152, 0.08);
+  color: var(--emerald);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  flex: 1;
+  min-width: 170px;
+}
+
+.locker-filter-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  background: #06080b;
+  border: 1px solid #262e39;
+}
+
+.locker-filter-wrap:focus-within {
+  border-color: var(--cyan);
+}
+
+.locker-filter-input {
+  background: transparent;
+  border: none;
+  color: var(--stage-chalk);
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  padding: 7px 0;
+  min-width: 220px;
+  outline: none;
+}
+
+.locker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.locker-card {
+  background: #080b0f;
+  border: 1px solid var(--stage-grid);
+  padding: 14px;
+  transition: border-color 120ms ease;
+}
+
+.locker-card[data-expanded="true"] {
+  border-color: var(--cyan);
+}
+
+.locker-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--stage-grid);
+  margin-bottom: 12px;
+}
+
+.locker-id-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  background: rgba(0, 212, 255, 0.14);
+  border: 1px solid rgba(0, 212, 255, 0.45);
+  color: var(--cyan);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.locker-token-ticker {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--stage-chalk);
+}
+
+.locker-ca-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--stage-slate);
+}
+
+.locker-ca-link:hover {
+  color: var(--cyan);
+}
+
+.locker-label-pill {
+  padding: 2px 7px;
+  background: #11161f;
+  border: 1px solid #262e39;
+  color: #c2c8d0;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+}
+
+.locker-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--stage-grid);
+}
+
+.locker-status-pill[data-state="unlockable"] {
+  background: rgba(45, 245, 152, 0.12);
+  border-color: rgba(45, 245, 152, 0.55);
+  color: var(--emerald);
+}
+
+.locker-status-pill[data-state="locked"] {
+  background: rgba(245, 185, 66, 0.12);
+  border-color: rgba(245, 185, 66, 0.55);
+  color: var(--amber);
+}
+
+.locker-status-pill[data-state="withdrawn"] {
+  background: #11161f;
+  border-color: #262e39;
+  color: var(--stage-slate);
+}
+
+.locker-card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.locker-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.locker-metric-label {
+  font-family: var(--font-mono), monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--stage-slate);
+}
+
+.locker-metric-val {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--stage-chalk);
+  word-break: break-all;
+}
+
+.locker-metric-sub {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: var(--stage-slate);
+}
+
+.locker-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  color: var(--stage-slate);
+  cursor: pointer;
+}
+
+.locker-icon-btn:hover {
+  color: var(--stage-chalk);
+}
+
+.locker-drawer {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed #262e39;
+}
+
+.locker-relayer-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
+  margin-bottom: 12px;
+  background: rgba(0, 212, 255, 0.07);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  color: #cfeefb;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* ==========================================================================
@@ -3148,6 +3391,9 @@ html {
   .obsidian-footer-inner {
     grid-template-columns: 1fr;
   }
+  .locker-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1023px) {
@@ -3214,8 +3460,12 @@ html {
   .roadmap-grid,
   .contrib-tracks-grid,
   .telemetry-grid,
-  .field-row-2 {
+  .field-row-2,
+  .locker-card-grid {
     grid-template-columns: 1fr;
+  }
+  .locker-filter-input {
+    min-width: 150px;
   }
   .contrib-track-card {
     border-right: none;

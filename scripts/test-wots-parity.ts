@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { concatHex, getAddress, keccak256, toBytes, type Hex } from "viem";
+import {
+  concatHex,
+  encodeAbiParameters,
+  getAddress,
+  keccak256,
+  parseAbiParameters,
+  toBytes,
+  type Hex,
+} from "viem";
 import {
   WOTS_SPEC,
+  computeLockerExtendDigest,
+  computeLockerRotateDigest,
+  computeLockerUnlockDigest,
   computeQuantumQuoteDigest,
   computeVaultWithdrawDigest,
   generateWotsKeyset,
@@ -24,6 +35,13 @@ const EXPECTED_VECTOR = {
     "0xc0e968c3f7be9ade4a1039db4264d8887a6cac78ee25bc0e1b5a4ec636ea72d7" as Hex,
   signatureHash:
     "0xd55e5e261091ba85afa65e0e0f8846655b61ea0b86f6da2ff6669edf96ec10d8" as Hex,
+  // Verified 1:1 against deployed QuantumTokenLocker (0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500) on Elysium 99901
+  lockerUnlockDigest:
+    "0x64bd0676b0b32ec1545621c56c5c6815be3a33080f4d94d76cf7899ce5d74966" as Hex,
+  lockerExtendDigest:
+    "0x417e8c66086af5f90688a27e0deda88d5bbf8a4f63fa8371d1bc7d817666f3d1" as Hex,
+  lockerRotateDigest:
+    "0x0d5dc6338056cd15e991229e9c89c119f46b5b3b0f41c9d21b078405ed700336" as Hex,
   leafIndex: 5,
   merklePath: [
     "0xfc5cb820579b0c0f2f117e92c7a2b60f75b1c1a15b7d0beb2f134a3f85feee2d",
@@ -71,6 +89,106 @@ function main() {
     unwrapHype: true,
   });
   assert.equal(withdrawDigest, EXPECTED_VECTOR.withdrawDigest, "withdrawDigest mismatch");
+
+  // QuantumTokenLocker digest parity checks (1:1 with Solidity keccak256(abi.encode(...)))
+  const lockerAddr = getAddress("0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500");
+  const montraAddr = getAddress("0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327");
+
+  const lockerUnlockDigest = computeLockerUnlockDigest({
+    chainId: 99901,
+    lockerAddress: lockerAddr,
+    lockId: 0n,
+    token: montraAddr,
+    recipient: recipientAddr,
+    amount: 250_000_000000000000000000n,
+    leafIndex: 3n,
+  });
+  const expectedSolUnlock = keccak256(
+    encodeAbiParameters(
+      parseAbiParameters(
+        "string, uint256, address, uint256, address, address, uint256, uint256"
+      ),
+      [
+        "QUANTUM_LOCKER_UNLOCK_V1",
+        99901n,
+        lockerAddr,
+        0n,
+        montraAddr,
+        recipientAddr,
+        250_000_000000000000000000n,
+        3n,
+      ]
+    )
+  );
+  assert.equal(lockerUnlockDigest, expectedSolUnlock, "lockerUnlockDigest abi.encode mismatch");
+  assert.equal(
+    lockerUnlockDigest,
+    EXPECTED_VECTOR.lockerUnlockDigest,
+    "lockerUnlockDigest deployed-contract parity mismatch"
+  );
+
+  const lockerExtendDigest = computeLockerExtendDigest({
+    chainId: 99901,
+    lockerAddress: lockerAddr,
+    lockId: 0n,
+    newUnlockTime: 1_800_000_000n,
+    leafIndex: 4n,
+  });
+  const expectedSolExtend = keccak256(
+    encodeAbiParameters(
+      parseAbiParameters("string, uint256, address, uint256, uint64, uint256"),
+      ["QUANTUM_LOCKER_EXTEND_V1", 99901n, lockerAddr, 0n, 1_800_000_000n, 4n]
+    )
+  );
+  assert.equal(lockerExtendDigest, expectedSolExtend, "lockerExtendDigest abi.encode mismatch");
+  assert.equal(
+    lockerExtendDigest,
+    EXPECTED_VECTOR.lockerExtendDigest,
+    "lockerExtendDigest deployed-contract parity mismatch"
+  );
+
+  const lockerRotateDigest = computeLockerRotateDigest({
+    chainId: 99901,
+    lockerAddress: lockerAddr,
+    lockId: 0n,
+    newMerkleRoot: keyset.merkleRoot,
+    newPubSeed: keyset.pubSeed,
+    newTreeHeight: 6,
+    leafIndex: 5n,
+  });
+  const expectedSolRotate = keccak256(
+    encodeAbiParameters(
+      parseAbiParameters(
+        "string, uint256, address, uint256, bytes32, bytes32, uint8, uint256"
+      ),
+      [
+        "QUANTUM_LOCKER_ROTATE_V1",
+        99901n,
+        lockerAddr,
+        0n,
+        keyset.merkleRoot,
+        keyset.pubSeed,
+        6,
+        5n,
+      ]
+    )
+  );
+  assert.equal(lockerRotateDigest, expectedSolRotate, "lockerRotateDigest abi.encode mismatch");
+  assert.equal(
+    lockerRotateDigest,
+    EXPECTED_VECTOR.lockerRotateDigest,
+    "lockerRotateDigest deployed-contract parity mismatch"
+  );
+
+  // Sign and verify a QuantumTokenLocker unlock digest with WOTS+
+  const lockerProof = signWotsDigest(keyset, 3, lockerUnlockDigest);
+  const lockerVerify = verifyWotsProof(
+    lockerUnlockDigest,
+    keyset.pubSeed,
+    keyset.merkleRoot,
+    lockerProof
+  );
+  assert.equal(lockerVerify.valid, true, "locker unlock WOTS+ proof must verify");
 
   const proof = signWotsDigest(keyset, EXPECTED_VECTOR.leafIndex, quoteDigest);
   assert.equal(proof.signature.length, WOTS_SPEC.chains, "signature chain length mismatch");
@@ -144,12 +262,15 @@ function main() {
   }
 
   console.log("WOTS+ Cross-Language Parity PASS (100% Solidity <-> TypeScript match)");
-  console.log(`  pubSeed       : ${keyset.pubSeed}`);
-  console.log(`  merkleRoot    : ${keyset.merkleRoot}`);
-  console.log(`  quoteDigest   : ${quoteDigest}`);
-  console.log(`  withdrawDigest: ${withdrawDigest}`);
-  console.log(`  signatureHash : ${signatureHash}`);
-  console.log(`  chainsChecked : ${validRes.chainsChecked} | treeDepth: ${validRes.treeDepth}`);
+  console.log(`  pubSeed           : ${keyset.pubSeed}`);
+  console.log(`  merkleRoot        : ${keyset.merkleRoot}`);
+  console.log(`  quoteDigest       : ${quoteDigest}`);
+  console.log(`  withdrawDigest    : ${withdrawDigest}`);
+  console.log(`  lockerUnlockDigest: ${lockerUnlockDigest}`);
+  console.log(`  lockerExtendDigest: ${lockerExtendDigest}`);
+  console.log(`  lockerRotateDigest: ${lockerRotateDigest}`);
+  console.log(`  signatureHash     : ${signatureHash}`);
+  console.log(`  chainsChecked     : ${validRes.chainsChecked} | treeDepth: ${validRes.treeDepth}`);
 }
 
 main();

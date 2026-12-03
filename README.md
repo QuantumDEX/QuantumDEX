@@ -26,6 +26,7 @@
 2. **Signed RFQ Quote Relayer (`src/app/api/quotes/route.ts`, `src/lib/quoteStore.ts`)** — Makers sign domain-separated `quoteDigest` payloads off-chain with an unused leaf. The backend verifies the 67-chain `WOTS+` Merkle proof before indexing quotes in Neon Postgres (`pg`, auto-initializing the `quantum_quotes` table when `DATABASE_URL` is configured, with automatic in-memory fallback when unset).
 3. **Atomic Settlement Router (`contracts/src/QuantumDexRouter.sol`)** — Permissionless pair factory (`createPair`) and atomic RFQ settlement (`fillQuantumQuote`). Consumes the quote digest on-chain, pulls taker payment tokens directly into `QuantumQuoteVault`, and credits the maker's quantum-locked vault balance.
 4. **Post-Quantum Custody Vault (`contracts/src/QuantumQuoteVault.sol`)** — Tracks single-use leaves via a single-slot `uint256` bitmap (`usedLeafBitmap[account][epoch]`), verifies every proof through `WOTSPlusVerifier.sol`, enforces balance-guarded PQ keyset rotation (`rotateKeysetWithPQProof`), and allows any relayer or fresh EOA to submit `withdrawWithPQProof`.
+5. **Montra Token Hardening / WOTS+ Locker (`contracts/src/QuantumTokenLocker.sol`, `/app?tab=locker`, `/api/locks`)** — Permissionlessly locks any existing Montra or Elysium ERC-20 treasury or team allocation under a WOTS+ Merkle root and timelock (`createLock`), optionally auto-registering a `(token, quoteToken)` pair on `QuantumDexRouter` in the same transaction. All post-lock mutations — withdrawals (`withdrawWithWOTS`), timelock extensions (`extendUnlockWithWOTS`), and keyset rotations (`rotateKeysetWithWOTS`) — require a single-use WOTS+ Merkle proof and can be relayed by any wallet with zero ECDSA custody.
 
 ---
 
@@ -41,6 +42,7 @@
 | --- | --- | --- |
 | **`QuantumQuoteVault`** | Post-Quantum Custody Vault & Leaf-Burn Bitmap | [`0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f`](https://elysium.kinetiq.xyz/address/0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f) |
 | **`QuantumDexRouter`** | Atomic WOTS+ RFQ Settlement & Permissionless Pair Factory | [`0xEd547718Cc99e322fbD777363CeE88a75dD2C06c`](https://elysium.kinetiq.xyz/address/0xEd547718Cc99e322fbD777363CeE88a75dD2C06c) |
+| **`QuantumTokenLocker`** | Post-Quantum WOTS+ ERC-20 Locker & 1-Tx Auto-Pair Hardening | [`0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500`](https://elysium.kinetiq.xyz/address/0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500) |
 | **`$QNTM` (`Quantum Dex`)** | Native Protocol ERC-20 Token (`18` Decimals) | [`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`](https://elysium.kinetiq.xyz/address/0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54) |
 | **Aerodrome CL `kHYPE/WHYPE`** | Live Slipstream 6-word `slot0()` Reference Pool | [`0x180Aa783D1cFFc984CECb27B710686146A8905Db`](https://elysium.kinetiq.xyz/address/0x180Aa783D1cFFc984CECb27B710686146A8905Db) |
 
@@ -78,6 +80,17 @@ Both `contracts/src/WOTSPlusVerifier.sol` and `src/lib/wots.ts` enforce an exact
 | `QuantumQuoteVault.rotateKeysetWithPQProof` | PQ-authenticated epoch bump and Merkle root replacement | **~203,052** | 203,052 |
 | `QuantumDexRouter.fillQuantumQuote` | Verify maker WOTS+ quote, burn leaf, atomic vault/taker settlement | **~222,737** | 198,665 |
 | `QuantumDexRouter.cancelQuoteWithPQProof` | Verify cancel-domain WOTS+ proof and mark quote digest consumed | **~214,325** | 214,325 |
+
+---
+
+## Montra Token Hardening & WOTS+ Locker Workflow
+
+Any Montra or Elysium ERC-20 project can harden team, treasury, or liquidity allocations against future ECDSA compromise directly in the terminal at **`/app?tab=locker`**:
+
+1. **Select Token & Auto-Read Metadata** — Paste any Elysium ERC-20 contract address (or pick a preset: `QNTM`, `MONTRA`, `WHYPE`, `USDC`, `kHYPE`). The UI reads live on-chain `symbol()`, `decimals()`, wallet balance, and locker allowance.
+2. **Bind WOTS+ Authority & Timelock** — Configure lock amount, label (up to 64 bytes), unlock timelock (`7d`–`365d` or custom UTC timestamp), optional 1-tx quote pair auto-registration (`MONTRA`, `WHYPE`, `USDC`, or skip), and bind your local WOTS+ Merkle root (`Generate & Download WOTS+ Keyset` in 1 click if none is loaded).
+3. **Approve & Lock On-Chain** — Approve the ERC-20 token (when allowance is below the lock amount) and broadcast `QuantumTokenLocker.createLock(...)`. Balance-delta accounting safely supports standard and fee-on-transfer ERC-20s without ever minting tokens.
+4. **Live Directory & Relayer-Agnostic WOTS+ Actions (`/api/locks`)** — Inspect all live locks, countdowns, remaining balances, Merkle roots, and burned leaf counts. Once unlocked (or anytime for extensions/rotations), sign domain-separated digests (`QUANTUM_LOCKER_UNLOCK_V1`, `QUANTUM_LOCKER_EXTEND_V1`, `QUANTUM_LOCKER_ROTATE_V1`) with an unused WOTS+ leaf to call `withdrawWithWOTS`, `extendUnlockWithWOTS`, or `rotateKeysetWithWOTS` from **any** relayer wallet.
 
 ---
 
@@ -119,6 +132,7 @@ curl -s https://qntmdex.fun/api/health
 | `ELYSIUM_RPC_URL` | Elysium Chain `99901` RPC URL (`https://rpc.elysium.kinetiq.xyz`) |
 | `NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS` | Deployed `QuantumQuoteVault` address |
 | `NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS` | Deployed `QuantumDexRouter` address |
+| `NEXT_PUBLIC_QUANTUM_LOCKER_ADDRESS` | Deployed `QuantumTokenLocker` address (`0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500`) |
 | `NEXT_PUBLIC_QNTM_X_URL` | Official X link (`https://x.com/QntmDex`) |
 | `NEXT_PUBLIC_QNTM_GITHUB_URL` | Official GitHub repository URL (`https://github.com/QuantumDEX/QuantumDEX`) |
 | `NEXT_PUBLIC_QNTM_TOKEN_CA` | Live `$QNTM` token CA (`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`) |

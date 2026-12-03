@@ -95,7 +95,7 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Global keyboard shortcuts (T, P, V, W, D, C) when not typing in form fields
+  // Global keyboard shortcuts (T, P, V, L, W, D, C) when not typing in form fields
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -120,6 +120,9 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
       } else if (key === "v") {
         e.preventDefault();
         router.push("/app?tab=vault");
+      } else if (key === "l") {
+        e.preventDefault();
+        router.push("/app?tab=locker");
       } else if (key === "w") {
         e.preventDefault();
         router.push("/app?tab=verify");
@@ -204,6 +207,10 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
             <Link href="/app?tab=vault" className="nav-item">
               <span className="keycap keycap--violet">V</span>
               <span>Vault</span>
+            </Link>
+            <Link href="/app?tab=locker" className="nav-item">
+              <span className="keycap keycap--amber">L</span>
+              <span>Locker</span>
             </Link>
             <Link href="/app?tab=verify" className="nav-item">
               <span className="keycap keycap--cyan">W</span>

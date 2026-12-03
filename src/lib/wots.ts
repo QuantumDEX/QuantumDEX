@@ -29,6 +29,9 @@ export const QUANTUM_VAULT_WITHDRAW_DOMAIN = "QUANTUM_VAULT_WITHDRAW_V1";
 export const QUANTUM_VAULT_ROTATE_DOMAIN = "QUANTUM_VAULT_ROTATE_V1";
 export const QUANTUM_DEX_QUOTE_DOMAIN = "QUANTUM_DEX_QUOTE_V1";
 export const QUANTUM_DEX_CANCEL_DOMAIN = "QUANTUM_DEX_CANCEL_V1";
+export const QUANTUM_LOCKER_UNLOCK_DOMAIN = "QUANTUM_LOCKER_UNLOCK_V1";
+export const QUANTUM_LOCKER_EXTEND_DOMAIN = "QUANTUM_LOCKER_EXTEND_V1";
+export const QUANTUM_LOCKER_ROTATE_DOMAIN = "QUANTUM_LOCKER_ROTATE_V1";
 
 export interface WotsProof {
   leafIndex: number;
@@ -85,6 +88,34 @@ export interface QuantumQuoteData {
   quoteAmount: bigint;
   expiry: bigint;
   salt: bigint;
+}
+
+export interface LockerUnlockDigestParams {
+  chainId: bigint | number;
+  lockerAddress: Address;
+  lockId: bigint | number;
+  token: Address;
+  recipient: Address;
+  amount: bigint;
+  leafIndex: bigint | number;
+}
+
+export interface LockerExtendDigestParams {
+  chainId: bigint | number;
+  lockerAddress: Address;
+  lockId: bigint | number;
+  newUnlockTime: bigint | number;
+  leafIndex: bigint | number;
+}
+
+export interface LockerRotateDigestParams {
+  chainId: bigint | number;
+  lockerAddress: Address;
+  lockId: bigint | number;
+  newMerkleRoot: Hex;
+  newPubSeed: Hex;
+  newTreeHeight: number;
+  leafIndex: bigint | number;
 }
 
 function assertBytes32(value: string, label: string): asserts value is Hex {
@@ -474,6 +505,80 @@ export function computeQuantumCancelDigest(
         q.quoteAmount,
         q.expiry,
         q.salt,
+      ]
+    )
+  );
+}
+
+/**
+ * Computes the domain-separated digest for `QuantumTokenLocker.withdrawWithWOTS`.
+ * Exact 1:1 parity with `QuantumTokenLocker.unlockDigest(...)`.
+ */
+export function computeLockerUnlockDigest(
+  params: LockerUnlockDigestParams
+): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      parseAbiParameters(
+        "string, uint256, address, uint256, address, address, uint256, uint256"
+      ),
+      [
+        QUANTUM_LOCKER_UNLOCK_DOMAIN,
+        BigInt(params.chainId),
+        params.lockerAddress,
+        BigInt(params.lockId),
+        params.token,
+        params.recipient,
+        params.amount,
+        BigInt(params.leafIndex),
+      ]
+    )
+  );
+}
+
+/**
+ * Computes the domain-separated digest for `QuantumTokenLocker.extendUnlockWithWOTS`.
+ * Exact 1:1 parity with `QuantumTokenLocker.extendDigest(...)`.
+ */
+export function computeLockerExtendDigest(
+  params: LockerExtendDigestParams
+): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      parseAbiParameters("string, uint256, address, uint256, uint64, uint256"),
+      [
+        QUANTUM_LOCKER_EXTEND_DOMAIN,
+        BigInt(params.chainId),
+        params.lockerAddress,
+        BigInt(params.lockId),
+        BigInt(params.newUnlockTime),
+        BigInt(params.leafIndex),
+      ]
+    )
+  );
+}
+
+/**
+ * Computes the domain-separated digest for `QuantumTokenLocker.rotateKeysetWithWOTS`.
+ * Exact 1:1 parity with `QuantumTokenLocker.rotateDigest(...)`.
+ */
+export function computeLockerRotateDigest(
+  params: LockerRotateDigestParams
+): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      parseAbiParameters(
+        "string, uint256, address, uint256, bytes32, bytes32, uint8, uint256"
+      ),
+      [
+        QUANTUM_LOCKER_ROTATE_DOMAIN,
+        BigInt(params.chainId),
+        params.lockerAddress,
+        BigInt(params.lockId),
+        params.newMerkleRoot,
+        params.newPubSeed,
+        params.newTreeHeight,
+        BigInt(params.leafIndex),
       ]
     )
   );
