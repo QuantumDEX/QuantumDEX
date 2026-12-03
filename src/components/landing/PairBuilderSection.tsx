@@ -153,7 +153,7 @@ export function PairBuilderSection({
       </div>
 
       <div className="builder-split">
-        {/* LEFT COLUMN (LIGHT): TOKEN INPUT + 2x2 QUOTE SELECTOR */}
+        {/* LEFT COLUMN (LIGHT): TOKEN INPUT + QUOTE SELECTOR */}
         <div className="builder-form-pane">
           <div className="builder-field-block">
             <label htmlFor="landing-base-token" className="builder-label">

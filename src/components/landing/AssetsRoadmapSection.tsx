@@ -140,7 +140,7 @@ export function AssetsRoadmapSection({ pairsData }: AssetsRoadmapSectionProps) {
               <div className="asset-name">{asset.name}</div>
 
               <div className="asset-ca-row">
-                <code>{truncateHex(asset.address, 8, 6)}</code>
+                <code>{truncateHex(asset.address, 6, 4)}</code>
                 <div className="hero-contract-actions">
                   <button
                     type="button"

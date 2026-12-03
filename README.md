@@ -41,11 +41,12 @@
 | --- | --- | --- |
 | **`QuantumQuoteVault`** | Post-Quantum Custody Vault & Leaf-Burn Bitmap | [`0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f`](https://elysium.kinetiq.xyz/address/0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f) |
 | **`QuantumDexRouter`** | Atomic WOTS+ RFQ Settlement & Permissionless Pair Factory | [`0xEd547718Cc99e322fbD777363CeE88a75dD2C06c`](https://elysium.kinetiq.xyz/address/0xEd547718Cc99e322fbD777363CeE88a75dD2C06c) |
+| **`$QNTM` (`Quantum Dex`)** | Native Protocol ERC-20 Token (`18` Decimals) | [`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`](https://elysium.kinetiq.xyz/address/0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54) |
 | **Aerodrome CL `kHYPE/WHYPE`** | Live Slipstream 6-word `slot0()` Reference Pool | [`0x180Aa783D1cFFc984CECb27B710686146A8905Db`](https://elysium.kinetiq.xyz/address/0x180Aa783D1cFFc984CECb27B710686146A8905Db) |
 
 ### Verified Seeded Pairs & Token Registry
 
-Seeded permissionlessly on `QuantumDexRouter`: **`WHYPE/USDC`**, **`kHYPE/WHYPE`**, **`kHYPE/USDC`**, **`MONTRA/WHYPE`**, and **`MONTRA/USDC`**.
+Seeded permissionlessly on `QuantumDexRouter` (7 live pairs): **`WHYPE/USDC`**, **`kHYPE/WHYPE`**, **`kHYPE/USDC`**, **`MONTRA/WHYPE`**, **`MONTRA/USDC`**, **`QNTM/WHYPE`**, and **`QNTM/USDC`**.
 
 | Token | Name | Decimals | Elysium Address (`99901`) |
 | --- | --- | --- | --- |
@@ -53,6 +54,7 @@ Seeded permissionlessly on `QuantumDexRouter`: **`WHYPE/USDC`**, **`kHYPE/WHYPE`
 | **`USDC`** | USD Coin | `6` | [`0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`](https://elysium.kinetiq.xyz/address/0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65) |
 | **`kHYPE`** | Kinetiq Staked HYPE | `18` | [`0x248888D396A546A69A188f3Deb476964e581E9d0`](https://elysium.kinetiq.xyz/address/0x248888D396A546A69A188f3Deb476964e581E9d0) |
 | **`MONTRA`** | Montra | `18` | [`0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327`](https://elysium.kinetiq.xyz/address/0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327) |
+| **`QNTM`** | Quantum Dex | `18` | [`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`](https://elysium.kinetiq.xyz/address/0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54) |
 
 ---
 
@@ -119,7 +121,7 @@ curl -s https://qntmdex.fun/api/health
 | `NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS` | Deployed `QuantumDexRouter` address |
 | `NEXT_PUBLIC_QNTM_X_URL` | Official X link (`https://x.com/QntmDex`) |
 | `NEXT_PUBLIC_QNTM_GITHUB_URL` | Official GitHub repository URL (`https://github.com/QuantumDEX/QuantumDEX`) |
-| `NEXT_PUBLIC_QNTM_TOKEN_CA` | Optional `$QNTM` token CA (leave blank pre-launch to render `CA · TBA` pill) |
+| `NEXT_PUBLIC_QNTM_TOKEN_CA` | Live `$QNTM` token CA (`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`) |
 | `DATABASE_URL` | Optional Neon Postgres connection string for persistent RFQ quote storage |
 
 ---

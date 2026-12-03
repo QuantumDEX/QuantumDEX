@@ -98,6 +98,16 @@ const DEFAULT_PAIR_PRESETS: Array<{ label: string; base: Address; quote: Address
     base: CLIENT_TOKEN_PRESETS[3].address,
     quote: CLIENT_TOKEN_PRESETS[1].address,
   },
+  {
+    label: "QNTM / WHYPE",
+    base: CLIENT_TOKEN_PRESETS[4].address,
+    quote: CLIENT_TOKEN_PRESETS[0].address,
+  },
+  {
+    label: "QNTM / USDC",
+    base: CLIENT_TOKEN_PRESETS[4].address,
+    quote: CLIENT_TOKEN_PRESETS[1].address,
+  },
 ];
 
 function tokenSymbol(addr: string): string {

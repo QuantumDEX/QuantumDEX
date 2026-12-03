@@ -49,7 +49,7 @@ const CHAPTERS = [
     lead: "Deploy permissionless quote pairs on Chain 99901 with zero gatekeepers, live Blockscout verification, and real Aerodrome Slipstream slot0() reference pricing.",
     shortTitle: "Permissionless Pair Factory",
     shortDesc:
-      "Create WHYPE, USDC, kHYPE, MONTRA, or arbitrary ERC-20 post-quantum quote pairs in one transaction.",
+      "Create WHYPE, USDC, kHYPE, MONTRA, QNTM, or arbitrary ERC-20 post-quantum quote pairs in one transaction.",
   },
 ] as const;
 

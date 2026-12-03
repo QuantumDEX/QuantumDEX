@@ -67,6 +67,12 @@ export const CLIENT_TOKEN_PRESETS: readonly ClientTokenPreset[] = [
     address: "0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327",
     decimals: 18,
   },
+  {
+    symbol: "QNTM",
+    name: "Quantum Dex",
+    address: "0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54",
+    decimals: 18,
+  },
 ] as const;
 
 export const CLIENT_TOKEN_MAP: Record<string, ClientTokenPreset> =
