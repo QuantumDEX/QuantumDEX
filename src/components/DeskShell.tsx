@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -63,7 +63,17 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<HealthTelemetry | null>(null);
   const [noteDismissed, setNoteDismissed] = useState(false);
   const [copiedCa, setCopiedCa] = useState(false);
+  const [copiedTopbarCa, setCopiedTopbarCa] = useState(false);
+  const topbarCopyTimerRef = useRef<number | null>(null);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (topbarCopyTimerRef.current !== null) {
+        window.clearTimeout(topbarCopyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -151,6 +161,24 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  async function handleCopyTopbarCa() {
+    const ca = publicConfig.qntmTokenCa;
+    if (!ca) return;
+    try {
+      await navigator.clipboard.writeText(ca);
+      setCopiedTopbarCa(true);
+      if (topbarCopyTimerRef.current !== null) {
+        window.clearTimeout(topbarCopyTimerRef.current);
+      }
+      topbarCopyTimerRef.current = window.setTimeout(() => {
+        setCopiedTopbarCa(false);
+        topbarCopyTimerRef.current = null;
+      }, 1500);
+    } catch {
+      // Clipboard blocked
+    }
+  }
+
   return (
     <div className="desk-root">
       {/* STICKY TOP BAR */}
@@ -209,6 +237,45 @@ export function DeskShell({ children }: { children: React.ReactNode }) {
               <span className="keycap keycap--ink">G</span>
               <span>GitHub</span>
             </a>
+            {publicConfig.qntmTokenCa ? (
+              <button
+                type="button"
+                onClick={handleCopyTopbarCa}
+                className={`nav-item nav-item--ca ${
+                  copiedTopbarCa ? "nav-item--ca-copied" : ""
+                }`}
+                title={publicConfig.qntmTokenCa}
+                data-ca={publicConfig.qntmTokenCa}
+                aria-label={
+                  copiedTopbarCa
+                    ? "Copied $QNTM Contract Address"
+                    : `Copy $QNTM Contract Address ${publicConfig.qntmTokenCa}`
+                }
+              >
+                <span className="keycap keycap--ink">CA</span>
+                <span className="nav-ca-label">
+                  {copiedTopbarCa
+                    ? "Copied!"
+                    : truncateHex(publicConfig.qntmTokenCa, 6, 4)}
+                </span>
+                {copiedTopbarCa ? (
+                  <Check size={12} className="nav-ca-icon" aria-hidden="true" />
+                ) : (
+                  <Copy size={12} className="nav-ca-icon" aria-hidden="true" />
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="nav-item nav-item--ca nav-item--ca-tba"
+                title="$QNTM Contract Address launching soon"
+                aria-label="$QNTM Contract Address not yet published"
+              >
+                <span>CA · TBA</span>
+              </button>
+            )}
           </nav>
         </div>
 
