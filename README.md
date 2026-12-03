@@ -1,0 +1,128 @@
+<p align="center">
+  <a href="https://qntmdex.fun" target="_blank" rel="noopener noreferrer">
+    <img src="assets/banner.svg" alt="Quantum DEX (QNTM) — Post-Quantum WOTS+ RFQ DEX &amp; Vault on Elysium (99901)" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://qntmdex.fun"><strong>Live App</strong></a> &nbsp;·&nbsp;
+  <a href="https://qntmdex.fun/app"><strong>Terminal</strong></a> &nbsp;·&nbsp;
+  <a href="https://qntmdex.fun/docs"><strong>Docs</strong></a> &nbsp;·&nbsp;
+  <a href="https://x.com/QntmDex"><strong>X (@QntmDex)</strong></a> &nbsp;·&nbsp;
+  <a href="https://elysium.kinetiq.xyz"><strong>Explorer (Elysium 99901)</strong></a>
+</p>
+
+---
+
+**Quantum DEX (`QNTM`)** is a post-quantum RFQ decentralized exchange and Merkle custody vault deployed on **Elysium (Chain ID `99901`)**. Every maker quote, quote cancellation, keyset rotation, and vault withdrawal is authenticated strictly on-chain by **Keccak256 Winternitz One-Time Signatures Plus (`WOTS+`)** verified against a 64-leaf Merkle root — eliminating elliptic-curve (`secp256k1` ECDSA) custody and order-signing risk while keeping verification native and gas-efficient inside the EVM.
+
+## Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="Quantum DEX Architecture: Browser 64-Leaf WOTS+ Keyset -> Signed RFQ Quote Relayer -> QuantumDexRouter -> QuantumQuoteVault" width="100%" />
+</p>
+
+1. **Browser 64-Leaf WOTS+ Keyset (`src/lib/wots.ts`)** — Generates a CSPRNG master seed and `pubSeed` client-side, derives 64 one-time `WOTS+` public keys (`w = 16`, 67 Keccak256 chains), builds the height-6 Merkle root, and registers `(merkleRoot, pubSeed, treeHeight)` on `QuantumQuoteVault`.
+2. **Signed RFQ Quote Relayer (`src/app/api/quotes/route.ts`, `src/lib/quoteStore.ts`)** — Makers sign domain-separated `quoteDigest` payloads off-chain with an unused leaf. The backend verifies the 67-chain `WOTS+` Merkle proof before indexing quotes in Neon Postgres (`pg`, auto-initializing the `quantum_quotes` table when `DATABASE_URL` is configured, with automatic in-memory fallback when unset).
+3. **Atomic Settlement Router (`contracts/src/QuantumDexRouter.sol`)** — Permissionless pair factory (`createPair`) and atomic RFQ settlement (`fillQuantumQuote`). Consumes the quote digest on-chain, pulls taker payment tokens directly into `QuantumQuoteVault`, and credits the maker's quantum-locked vault balance.
+4. **Post-Quantum Custody Vault (`contracts/src/QuantumQuoteVault.sol`)** — Tracks single-use leaves via a single-slot `uint256` bitmap (`usedLeafBitmap[account][epoch]`), verifies every proof through `WOTSPlusVerifier.sol`, enforces balance-guarded PQ keyset rotation (`rotateKeysetWithPQProof`), and allows any relayer or fresh EOA to submit `withdrawWithPQProof`.
+
+---
+
+## Live Elysium (Chain ID `99901`) Deployments
+
+- **RPC:** `https://rpc.elysium.kinetiq.xyz`
+- **Block Explorer:** [`https://elysium.kinetiq.xyz`](https://elysium.kinetiq.xyz)
+- **Repository:** [`https://github.com/QuantumDEX/QuantumDEX`](https://github.com/QuantumDEX/QuantumDEX)
+
+### Core Protocol Contracts
+
+| Contract | Role | Elysium Address (`99901`) |
+| --- | --- | --- |
+| **`QuantumQuoteVault`** | Post-Quantum Custody Vault & Leaf-Burn Bitmap | [`0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f`](https://elysium.kinetiq.xyz/address/0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f) |
+| **`QuantumDexRouter`** | Atomic WOTS+ RFQ Settlement & Permissionless Pair Factory | [`0xEd547718Cc99e322fbD777363CeE88a75dD2C06c`](https://elysium.kinetiq.xyz/address/0xEd547718Cc99e322fbD777363CeE88a75dD2C06c) |
+| **Aerodrome CL `kHYPE/WHYPE`** | Live Slipstream 6-word `slot0()` Reference Pool | [`0x180Aa783D1cFFc984CECb27B710686146A8905Db`](https://elysium.kinetiq.xyz/address/0x180Aa783D1cFFc984CECb27B710686146A8905Db) |
+
+### Verified Seeded Pairs & Token Registry
+
+Seeded permissionlessly on `QuantumDexRouter`: **`WHYPE/USDC`**, **`kHYPE/WHYPE`**, **`kHYPE/USDC`**, **`MONTRA/WHYPE`**, and **`MONTRA/USDC`**.
+
+| Token | Name | Decimals | Elysium Address (`99901`) |
+| --- | --- | --- | --- |
+| **`WHYPE`** | Wrapped HYPE | `18` | [`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`](https://elysium.kinetiq.xyz/address/0xbA876237B0F021A6c6D852d6c26E107997cC5E81) |
+| **`USDC`** | USD Coin | `6` | [`0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`](https://elysium.kinetiq.xyz/address/0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65) |
+| **`kHYPE`** | Kinetiq Staked HYPE | `18` | [`0x248888D396A546A69A188f3Deb476964e581E9d0`](https://elysium.kinetiq.xyz/address/0x248888D396A546A69A188f3Deb476964e581E9d0) |
+| **`MONTRA`** | Montra | `18` | [`0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327`](https://elysium.kinetiq.xyz/address/0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327) |
+
+---
+
+## WOTS+ Cryptographic Spec & Measured Gas
+
+Both `contracts/src/WOTSPlusVerifier.sol` and `src/lib/wots.ts` enforce an exact 1:1 byte-packed Keccak256 domain-separated chain step (`bytes32 pubSeed || uint32 leafIndex || uint16 chainIdx || uint8 step || bytes32 x` = 71 bytes), `0x00 || pk[0..66]` leaf hashing, and `0x01 || left || right` Merkle interior hashing.
+
+| Parameter | Value | Description |
+| --- | --- | --- |
+| **Hash Primitive** | `keccak256` | EVM-native 256-bit sponge (~128-bit PQ security margin under Grover) |
+| **Winternitz Base (`w`)** | `16` (`MAX_STEP = 15`) | 4-bit nibbles balancing signature size and EVM calldata/gas |
+| **Message + Checksum Chains** | `64 + 3 = 67` | Fixed `bytes32[67]` proof; 3 big-endian checksum nibbles prevent chain forwarding |
+| **Merkle Tree Height** | `4..8` (default `6`) | 64 one-time leaves per epoch tracked in one `uint256` storage bitmap |
+
+### Measured Foundry Gas Report (`solc 0.8.24`, `via_ir = true`, `optimizer_runs = 200`)
+
+| Contract / Function | Role | Avg Gas | Median Gas |
+| --- | --- | --- | --- |
+| `WOTSPlusVerifier.verify` | 67-chain Winternitz reconstruction + Merkle path verification | **~83,019** | 95,254 |
+| `QuantumQuoteVault.withdrawWithPQProof` | Verify WOTS+ proof, burn leaf bit, debit vault, release ERC-20 / HYPE | **~172,654** | 173,192 |
+| `QuantumQuoteVault.rotateKeysetWithPQProof` | PQ-authenticated epoch bump and Merkle root replacement | **~203,052** | 203,052 |
+| `QuantumDexRouter.fillQuantumQuote` | Verify maker WOTS+ quote, burn leaf, atomic vault/taker settlement | **~222,737** | 198,665 |
+| `QuantumDexRouter.cancelQuoteWithPQProof` | Verify cancel-domain WOTS+ proof and mark quote digest consumed | **~214,325** | 214,325 |
+
+---
+
+## Honest EVM Threat Model
+
+EVM networks still require an outer transaction sender to pay execution gas in native `HYPE`. Quantum DEX strictly separates **gas transport** from **custody and trade authorization** so a compromised ECDSA private key cannot steal vaulted assets or forge quotes:
+
+- **Relayer-Agnostic Withdrawals:** `QuantumQuoteVault.withdrawWithPQProof` validates the registered Merkle root and burns an unused leaf bit regardless of `msg.sender`. Any fresh EOA or third-party relayer can broadcast a withdrawal transaction.
+- **Balance-Guarded Keyset Rotation:** Calling `registerKeyset` with an ECDSA wallet reverts with `RotationRequiresPQProof()` whenever `nonZeroBalanceCount[account] > 0`. Rotating an active funded keyset requires a valid WOTS+ proof from the current keyset via `rotateKeysetWithPQProof`.
+- **Vault-Locked Maker Proceeds:** When a taker settles an RFQ quote via `QuantumDexRouter.fillQuantumQuote`, payment tokens flow directly into `QuantumQuoteVault` under the maker's quantum-locked balance rather than an unprotected EOA.
+- **Strict One-Time Leaf Replay Protection:** Every leaf bit is set in `usedLeafBitmap[account][epoch]` before external token transfers (Checks-Effects-Interactions + reentrancy guard), and every quote digest is permanently marked in `consumedQuotes[digest]`.
+
+---
+
+## Verification Quickstart
+
+```bash
+# 1. Install dependencies & configure environment
+npm install
+cp .env.example .env.local
+
+# 2. Run Solidity test suite (7/7 Foundry tests including cross-language parity & replay guards)
+cd contracts && forge test -vv && cd ..
+
+# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ cryptographic parity
+npx tsx scripts/test-wots-parity.ts
+
+# 4. Run production Next.js build (PostgreSQL schema auto-initializes when DATABASE_URL is set)
+npm run build
+
+# 5. Verify live Elysium (99901) telemetry & deployed contracts
+curl -s https://qntmdex.fun/api/health
+```
+
+### Environment Variables (`.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `ELYSIUM_RPC_URL` | Elysium Chain `99901` RPC URL (`https://rpc.elysium.kinetiq.xyz`) |
+| `NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS` | Deployed `QuantumQuoteVault` address |
+| `NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS` | Deployed `QuantumDexRouter` address |
+| `NEXT_PUBLIC_QNTM_X_URL` | Official X link (`https://x.com/QntmDex`) |
+| `NEXT_PUBLIC_QNTM_TOKEN_CA` | Optional `$QNTM` token CA (leave blank pre-launch to render `CA · TBA` pill) |
+| `DATABASE_URL` | Optional Neon Postgres connection string for persistent RFQ quote storage |
+
+---
+
+<p align="center">
+  <img src="assets/dither-divider.svg" alt="Quantum DEX 1-bit pixel dither band" width="100%" />
+</p>

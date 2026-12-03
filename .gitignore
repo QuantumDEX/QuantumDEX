@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Next.js & Vercel build artifacts
+.next/
+.vercel/
+*.tsbuildinfo
+
+# Environment & local secrets (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+.neon
+
+# Internal reference prompts / scratch
+_ref/
+
+# Foundry build, cache & broadcast outputs
+contracts/cache/
+contracts/out/
+contracts/broadcast/
