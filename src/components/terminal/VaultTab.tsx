@@ -28,9 +28,11 @@ import {
   truncateHex,
 } from "@/lib/web3";
 import {
+  type SelectableTreeHeight,
   type WotsProof,
+  KEYSET_DEPTH_OPTIONS,
   computeVaultWithdrawDigest,
-  generateWotsKeyset,
+  generateWotsKeysetAsync,
   signWotsDigest,
   verifyWotsProof,
 } from "@/lib/wots";
@@ -43,6 +45,7 @@ import {
   getNextUnusedLeaf,
   hydrateKeyset,
   markLeafUsedInRecord,
+  normalizeImportedKeysetRecord,
   saveStoredKeysetRecord,
 } from "@/lib/keysetStorage";
 
@@ -69,8 +72,9 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
   const { writeContractAsync } = useWriteContract();
   const config = getPublicContractConfig();
 
-  const [treeHeight, setTreeHeight] = useState<number>(6);
+  const [treeHeight, setTreeHeight] = useState<SelectableTreeHeight>(6);
   const [generating, setGenerating] = useState(false);
+  const [genProgress, setGenProgress] = useState<{ done: number; total: number } | null>(null);
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [keysetStatus, setKeysetStatus] = useState<{ ok: boolean; msg: string; tx?: string } | null>(null);
 
@@ -145,28 +149,36 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
     };
   }, [address, config.vaultAddress, publicClient]);
 
-  function handleGenerateKeyset() {
+  async function handleGenerateKeyset() {
+    const selectedHeight = treeHeight;
+    const total = 1 << selectedHeight;
     setGenerating(true);
+    setGenProgress({ done: 0, total });
     setKeysetStatus(null);
-    window.setTimeout(() => {
-      try {
-        const ks = generateWotsKeyset(treeHeight);
-        const rec = createKeysetRecordFromKeyset(ks, `Elysium PQ Keyset (h=${treeHeight})`);
-        saveStoredKeysetRecord(rec);
-        onKeysetUpdated(rec);
-        setKeysetStatus({
-          ok: true,
-          msg: `Generated ${1 << treeHeight}-leaf WOTS+ Merkle keyset locally. Root: ${truncateHex(ks.merkleRoot, 12, 8)}`,
-        });
-      } catch (err) {
-        setKeysetStatus({
-          ok: false,
-          msg: err instanceof Error ? err.message : "Keyset generation failed",
-        });
-      } finally {
-        setGenerating(false);
-      }
-    }, 16);
+    try {
+      const ks = await generateWotsKeysetAsync(selectedHeight, {
+        chunkSize: 4,
+        onProgress: (done, count) => setGenProgress({ done, total: count }),
+      });
+      const rec = createKeysetRecordFromKeyset(
+        ks,
+        `Elysium PQ Keyset (h=${selectedHeight} · ${total} keys)`
+      );
+      saveStoredKeysetRecord(rec);
+      onKeysetUpdated(rec);
+      setKeysetStatus({
+        ok: true,
+        msg: `Generated ${total}-leaf WOTS+ Merkle keyset (h=${selectedHeight}) locally. Root: ${truncateHex(ks.merkleRoot, 12, 8)}`,
+      });
+    } catch (err) {
+      setKeysetStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Keyset generation failed",
+      });
+    } finally {
+      setGenerating(false);
+      setGenProgress(null);
+    }
   }
 
   async function handleExportBackup() {
@@ -209,7 +221,7 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
       const parsed = JSON.parse(text) as
         | StoredKeysetRecord
         | EncryptedKeysetBundle;
-      let restored: StoredKeysetRecord;
+      let rawRestored: unknown;
       if (
         "format" in parsed &&
         parsed.format === "QUANTUM_DEX_WOTS_KEYSET_ENCRYPTED_V1"
@@ -217,18 +229,16 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
         if (!backupPassphrase.trim()) {
           throw new Error("Enter the backup passphrase before importing an encrypted JSON bundle.");
         }
-        restored = await decryptKeysetBundle(parsed, backupPassphrase.trim());
+        rawRestored = await decryptKeysetBundle(parsed, backupPassphrase.trim());
       } else {
-        restored = parsed as StoredKeysetRecord;
+        rawRestored = parsed;
       }
-      if (!restored.masterSeed || !restored.merkleRoot) {
-        throw new Error("Invalid keyset backup file.");
-      }
+      const restored = normalizeImportedKeysetRecord(rawRestored);
       saveStoredKeysetRecord(restored);
       onKeysetUpdated(restored);
       setKeysetStatus({
         ok: true,
-        msg: `Imported WOTS+ keyset (${restored.usedLeaves.length} / ${
+        msg: `Imported WOTS+ keyset (h=${restored.treeHeight}, ${restored.usedLeaves.length} / ${
           1 << restored.treeHeight
         } leaves used).`,
       });
@@ -535,32 +545,73 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
         <div className="terminal-grid-2">
           <div>
             <div className="field-group">
-              <label className="field-label" htmlFor="vault-tree-height">
-                <span>Merkle Tree Height (Capacity)</span>
-                <span className="field-hint">4..8 supported on-chain</span>
-              </label>
-              <select
-                id="vault-tree-height"
-                className="field-select"
-                value={treeHeight}
-                onChange={(e) => setTreeHeight(Number(e.target.value))}
-              >
-                <option value={4}>Height 4 — 16 One-Time Signatures (Fast)</option>
-                <option value={5}>Height 5 — 32 One-Time Signatures</option>
-                <option value={6}>Height 6 — 64 One-Time Signatures (Default)</option>
-                <option value={7}>Height 7 — 128 One-Time Signatures</option>
-              </select>
+              <div className="field-label">
+                <span>Keyset Depth (uint256 Bitmap Capacity)</span>
+                <span className="field-hint">
+                  h={treeHeight} ({1 << treeHeight} one-time signatures)
+                </span>
+              </div>
+              <div className="preset-row" style={{ marginBottom: 0 }}>
+                {KEYSET_DEPTH_OPTIONS.map((opt) => (
+                  <button
+                    key={`vault-depth-${opt.treeHeight}`}
+                    type="button"
+                    className="preset-chip"
+                    data-active={treeHeight === opt.treeHeight}
+                    disabled={generating}
+                    onClick={() => setTreeHeight(opt.treeHeight)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {generating && genProgress && (
+              <div className="status-box" style={{ marginTop: 0, marginBottom: "12px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    fontSize: "11px",
+                    color: "var(--cyan)",
+                  }}
+                >
+                  <span>
+                    Deriving {genProgress.total}-leaf WOTS+ Merkle tree (h={treeHeight})...
+                  </span>
+                  <span>
+                    {genProgress.done} / {genProgress.total} (
+                    {Math.round((genProgress.done / Math.max(1, genProgress.total)) * 100)}%)
+                  </span>
+                </div>
+                <div className="progress-track" style={{ marginBottom: 0 }}>
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.round(
+                        (genProgress.done / Math.max(1, genProgress.total)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
               <button
                 type="button"
                 className="btn-terminal"
-                onClick={handleGenerateKeyset}
+                onClick={() => void handleGenerateKeyset()}
                 disabled={generating}
               >
                 <KeyRound size={14} />
-                <span>{generating ? "Deriving WOTS+ Tree..." : "Generate Keyset"}</span>
+                <span>
+                  {generating && genProgress
+                    ? `Deriving ${genProgress.done}/${genProgress.total} Leaves...`
+                    : `Generate ${1 << treeHeight}-Key Keyset`}
+                </span>
               </button>
 
               <button
@@ -644,8 +695,9 @@ export function VaultTab({ keysetRecord, onKeysetUpdated }: VaultTabProps) {
               </>
             ) : (
               <div>
-                No local WOTS+ keyset stored yet. Click <strong>Generate Keyset</strong>{" "}
-                to derive a 64-leaf Keccak256 WOTS+ Merkle tree locally in your browser.
+                No local WOTS+ keyset stored yet. Select 64, 128, or 256 keys and click{" "}
+                <strong>Generate Keyset</strong> to derive a Keccak256 WOTS+ Merkle tree
+                locally in your browser (or import an existing 64/128/256-leaf JSON backup).
                 Private preimages stay strictly in browser storage and your backup file.
               </div>
             )}

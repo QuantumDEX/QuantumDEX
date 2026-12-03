@@ -22,6 +22,36 @@ export const WOTS_SPEC = {
   maxTreeHeight: 8,
 } as const;
 
+export type SelectableTreeHeight = 6 | 7 | 8;
+
+export interface KeysetDepthOption {
+  treeHeight: SelectableTreeHeight;
+  leaves: number;
+  label: string;
+  tier: string;
+}
+
+export const KEYSET_DEPTH_OPTIONS: readonly KeysetDepthOption[] = [
+  {
+    treeHeight: 6,
+    leaves: 64,
+    label: "64 Keys · Fast",
+    tier: "Fast",
+  },
+  {
+    treeHeight: 7,
+    leaves: 128,
+    label: "128 Keys · Active",
+    tier: "Active",
+  },
+  {
+    treeHeight: 8,
+    leaves: 256,
+    label: "256 Keys · Desk Max",
+    tier: "Desk Max",
+  },
+] as const;
+
 export const ZERO_BYTES32: Hex =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -46,6 +76,24 @@ export interface WotsKeyset {
   merkleRoot: Hex;
   leaves: readonly Hex[];
   levels: readonly (readonly Hex[])[];
+}
+
+export interface SerializedWotsKeyset {
+  version: 1;
+  masterSeed: Hex;
+  pubSeed: Hex;
+  treeHeight: number;
+  merkleRoot: Hex;
+  leaves?: readonly Hex[];
+  usedLeaves?: number[];
+}
+
+export type WotsProgressCallback = (done: number, total: number) => void;
+
+export interface GenerateWotsKeysetAsyncOptions {
+  seedHex?: Hex;
+  onProgress?: WotsProgressCallback;
+  chunkSize?: number;
 }
 
 export interface WotsVerificationResult {
@@ -207,13 +255,7 @@ function randomBytes32(): Hex {
   return toHex(bytes);
 }
 
-/**
- * Generates a WOTS+ Merkle keyset of height `treeHeight` (default 6 -> 64 one-time signatures).
- */
-export function generateWotsKeyset(
-  treeHeight: number = WOTS_SPEC.defaultTreeHeight,
-  seedHex?: Hex
-): WotsKeyset {
+function assertValidTreeHeight(treeHeight: number): void {
   if (
     !Number.isInteger(treeHeight) ||
     treeHeight < WOTS_SPEC.minTreeHeight ||
@@ -223,28 +265,36 @@ export function generateWotsKeyset(
       `treeHeight must be an integer between ${WOTS_SPEC.minTreeHeight} and ${WOTS_SPEC.maxTreeHeight}`
     );
   }
+}
 
-  const masterSeed: Hex = seedHex ?? randomBytes32();
-  assertBytes32(masterSeed, "seedHex");
-
-  const pubSeed = derivePubSeed(masterSeed);
-  const numLeaves = 1 << treeHeight;
-  const leaves: Hex[] = new Array(numLeaves);
-
-  for (let leaf = 0; leaf < numLeaves; leaf++) {
-    const pk: Hex[] = new Array(WOTS_SPEC.chains);
-    for (let c = 0; c < WOTS_SPEC.chains; c++) {
-      let h = deriveSecretChain(masterSeed, leaf, c);
-      for (let step = 0; step < WOTS_SPEC.maxStep; step++) {
-        h = chainStep(pubSeed, leaf, c, step, h);
-      }
-      pk[c] = h;
+export function computeWotsLeaf(
+  masterSeed: Hex,
+  pubSeed: Hex,
+  leafIndex: number
+): Hex {
+  const pk: Hex[] = new Array(WOTS_SPEC.chains);
+  for (let c = 0; c < WOTS_SPEC.chains; c++) {
+    let h = deriveSecretChain(masterSeed, leafIndex, c);
+    for (let step = 0; step < WOTS_SPEC.maxStep; step++) {
+      h = chainStep(pubSeed, leafIndex, c, step, h);
     }
-    leaves[leaf] = hashLeaf(pk);
+    pk[c] = h;
   }
+  return hashLeaf(pk);
+}
 
-  const levels: Hex[][] = [leaves];
-  let currentLevel = leaves;
+export function buildMerkleLevels(
+  leaves: readonly Hex[],
+  treeHeight: number
+): Hex[][] {
+  const expectedLeaves = 1 << treeHeight;
+  if (leaves.length !== expectedLeaves) {
+    throw new Error(
+      `Expected ${expectedLeaves} leaves for treeHeight ${treeHeight}, got ${leaves.length}`
+    );
+  }
+  const levels: Hex[][] = [[...leaves]];
+  let currentLevel: readonly Hex[] = levels[0];
   for (let lv = 0; lv < treeHeight; lv++) {
     const nextLen = currentLevel.length >> 1;
     const nextLevel: Hex[] = new Array(nextLen);
@@ -254,15 +304,154 @@ export function generateWotsKeyset(
     levels.push(nextLevel);
     currentLevel = nextLevel;
   }
+  return levels;
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+/**
+ * Generates a WOTS+ Merkle keyset of height `treeHeight` (default 6 -> 64 one-time signatures;
+ * supports 4..8 up to 256 one-time signatures matching the on-chain uint256 leaf bitmap ceiling).
+ */
+export function generateWotsKeyset(
+  treeHeight: number = WOTS_SPEC.defaultTreeHeight,
+  seedHex?: Hex
+): WotsKeyset {
+  assertValidTreeHeight(treeHeight);
+
+  const masterSeed: Hex = seedHex ?? randomBytes32();
+  assertBytes32(masterSeed, "seedHex");
+
+  const pubSeed = derivePubSeed(masterSeed);
+  const numLeaves = 1 << treeHeight;
+  const leaves: Hex[] = new Array(numLeaves);
+
+  for (let leaf = 0; leaf < numLeaves; leaf++) {
+    leaves[leaf] = computeWotsLeaf(masterSeed, pubSeed, leaf);
+  }
+
+  const levels = buildMerkleLevels(leaves, treeHeight);
 
   return {
     masterSeed,
     pubSeed,
     treeHeight,
-    merkleRoot: currentLevel[0],
+    merkleRoot: levels[treeHeight][0],
     leaves,
     levels,
   };
+}
+
+/**
+ * Asynchronous WOTS+ Merkle keyset generator that yields to the event loop in small chunks
+ * and reports `(done, total)` progress so generating 128-leaf (h=7) or 256-leaf (h=8) trees
+ * never freezes the browser tab.
+ */
+export async function generateWotsKeysetAsync(
+  treeHeight: number = WOTS_SPEC.defaultTreeHeight,
+  options: GenerateWotsKeysetAsyncOptions = {}
+): Promise<WotsKeyset> {
+  assertValidTreeHeight(treeHeight);
+
+  const masterSeed: Hex = options.seedHex ?? randomBytes32();
+  assertBytes32(masterSeed, "seedHex");
+
+  const pubSeed = derivePubSeed(masterSeed);
+  const numLeaves = 1 << treeHeight;
+  const leaves: Hex[] = new Array(numLeaves);
+  const chunkSize = Math.max(1, Math.floor(options.chunkSize ?? 4));
+
+  options.onProgress?.(0, numLeaves);
+  await yieldToEventLoop();
+
+  for (let leaf = 0; leaf < numLeaves; leaf++) {
+    leaves[leaf] = computeWotsLeaf(masterSeed, pubSeed, leaf);
+    const done = leaf + 1;
+    if (done % chunkSize === 0 || done === numLeaves) {
+      options.onProgress?.(done, numLeaves);
+      await yieldToEventLoop();
+    }
+  }
+
+  const levels = buildMerkleLevels(leaves, treeHeight);
+
+  return {
+    masterSeed,
+    pubSeed,
+    treeHeight,
+    merkleRoot: levels[treeHeight][0],
+    leaves,
+    levels,
+  };
+}
+
+/**
+ * Serializes a WOTS+ keyset into a compact, portable JSON-safe object.
+ * Preserves the leaf array so re-hydrating 128-leaf and 256-leaf trees is instantaneous.
+ */
+export function serializeWotsKeyset(
+  keyset: WotsKeyset,
+  usedLeaves: readonly number[] = []
+): SerializedWotsKeyset {
+  return {
+    version: 1,
+    masterSeed: keyset.masterSeed,
+    pubSeed: keyset.pubSeed,
+    treeHeight: keyset.treeHeight,
+    merkleRoot: keyset.merkleRoot,
+    leaves: [...keyset.leaves],
+    usedLeaves: Array.from(new Set(usedLeaves))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < 1 << keyset.treeHeight)
+      .sort((a, b) => a - b),
+  };
+}
+
+/**
+ * Deserializes a WOTS+ keyset JSON payload (both modern keysets with cached leaves
+ * and legacy 64-leaf JSON exports without `leaves`), verifying seed and root integrity.
+ */
+export function deserializeWotsKeyset(raw: SerializedWotsKeyset): WotsKeyset {
+  assertValidTreeHeight(raw.treeHeight);
+  assertBytes32(raw.masterSeed, "masterSeed");
+  assertBytes32(raw.pubSeed, "pubSeed");
+  assertBytes32(raw.merkleRoot, "merkleRoot");
+
+  const derivedPubSeed = derivePubSeed(raw.masterSeed);
+  if (derivedPubSeed.toLowerCase() !== raw.pubSeed.toLowerCase()) {
+    throw new Error("Keyset pubSeed does not match masterSeed");
+  }
+
+  const expectedLeafCount = 1 << raw.treeHeight;
+  if (
+    Array.isArray(raw.leaves) &&
+    raw.leaves.length === expectedLeafCount &&
+    raw.leaves.every((l) => isHex(l) && l.length === 66)
+  ) {
+    const levels = buildMerkleLevels(raw.leaves, raw.treeHeight);
+    const computedRoot = levels[raw.treeHeight][0];
+    if (computedRoot.toLowerCase() !== raw.merkleRoot.toLowerCase()) {
+      throw new Error("Keyset merkleRoot does not match serialized leaves");
+    }
+    return {
+      masterSeed: raw.masterSeed,
+      pubSeed: derivedPubSeed,
+      treeHeight: raw.treeHeight,
+      merkleRoot: computedRoot,
+      leaves: [...raw.leaves],
+      levels,
+    };
+  }
+
+  // Backward compatibility: older keyset JSON files omit `leaves`
+  const recomputed = generateWotsKeyset(raw.treeHeight, raw.masterSeed);
+  if (recomputed.merkleRoot.toLowerCase() !== raw.merkleRoot.toLowerCase()) {
+    throw new Error("Keyset merkleRoot does not match masterSeed");
+  }
+  return recomputed;
 }
 
 /**

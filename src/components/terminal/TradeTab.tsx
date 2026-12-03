@@ -1522,7 +1522,7 @@ export function TradeTab({
               }}
             >
               {keysetRecord
-                ? `Next Unused Leaf: #${getNextUnusedLeaf(keysetRecord) ?? "EXHAUSTED"}`
+                ? `Next Unused Leaf: #${getNextUnusedLeaf(keysetRecord) ?? "EXHAUSTED"} / ${1 << keysetRecord.treeHeight} (h=${keysetRecord.treeHeight})`
                 : "No Browser Keyset Loaded"}
             </span>
           </div>
@@ -1580,7 +1580,7 @@ export function TradeTab({
 
           {!keysetRecord && (
             <div className="status-box" style={{ marginBottom: "14px" }}>
-              Generate a 64-leaf WOTS+ keyset locally in your browser to sign RFQ quotes.{" "}
+              Generate a 64, 128, or 256-leaf WOTS+ keyset locally in your browser to sign RFQ quotes.{" "}
               <button
                 type="button"
                 className="btn-terminal btn-terminal--ghost"

@@ -41,11 +41,13 @@ import {
   truncateHex,
 } from "@/lib/web3";
 import {
+  type SelectableTreeHeight,
+  KEYSET_DEPTH_OPTIONS,
   computeLockerExtendDigest,
   computeLockerRotateDigest,
   computeLockerUnlockDigest,
   computePairId,
-  generateWotsKeyset,
+  generateWotsKeysetAsync,
   signWotsDigest,
   verifyWotsProof,
 } from "@/lib/wots";
@@ -56,6 +58,7 @@ import {
   decryptKeysetBundle,
   hydrateKeyset,
   markLeafUsedInRecord,
+  normalizeImportedKeysetRecord,
   saveStoredKeysetRecord,
 } from "@/lib/keysetStorage";
 
@@ -284,7 +287,12 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
   );
   const [autoPairOption, setAutoPairOption] = useState<AutoPairOption>("MONTRA");
 
+  const [lockerTreeHeight, setLockerTreeHeight] = useState<SelectableTreeHeight>(6);
   const [generatingKeyset, setGeneratingKeyset] = useState(false);
+  const [keysetGenProgress, setKeysetGenProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [keysetNotice, setKeysetNotice] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const [approving, setApproving] = useState(false);
@@ -317,7 +325,12 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
 
   // Rotate drawer fields
   const [rotateMode, setRotateMode] = useState<"generate" | "custom">("generate");
-  const [rotateHeight, setRotateHeight] = useState<number>(6);
+  const [rotateHeight, setRotateHeight] = useState<SelectableTreeHeight>(6);
+  const [generatingRotationKeyset, setGeneratingRotationKeyset] = useState(false);
+  const [rotationGenProgress, setRotationGenProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [stagedNewKeyset, setStagedNewKeyset] = useState<StoredKeysetRecord | null>(null);
   const [customNewRoot, setCustomNewRoot] = useState<string>("");
   const [customNewPubSeed, setCustomNewPubSeed] = useState<string>("");
@@ -551,33 +564,41 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
   );
 
   // One-click generate + download WOTS+ keyset inside Locker tab
-  function handleGenerateAndDownloadKeyset() {
+  async function handleGenerateAndDownloadKeyset() {
+    const selectedHeight = lockerTreeHeight;
+    const total = 1 << selectedHeight;
     setGeneratingKeyset(true);
+    setKeysetGenProgress({ done: 0, total });
     setKeysetNotice(null);
-    window.setTimeout(() => {
-      try {
-        const ks = generateWotsKeyset(6);
-        const rec = createKeysetRecordFromKeyset(ks, "Elysium Locker WOTS+ Keyset (h=6)");
-        saveStoredKeysetRecord(rec);
-        onKeysetUpdated(rec);
-        downloadKeysetJson(rec);
-        setKeysetNotice({
-          ok: true,
-          msg: `Generated 64-leaf WOTS+ keyset & downloaded backup JSON. Root: ${truncateHex(
-            ks.merkleRoot,
-            12,
-            8
-          )}`,
-        });
-      } catch (err) {
-        setKeysetNotice({
-          ok: false,
-          msg: err instanceof Error ? err.message : "Failed to generate WOTS+ keyset",
-        });
-      } finally {
-        setGeneratingKeyset(false);
-      }
-    }, 16);
+    try {
+      const ks = await generateWotsKeysetAsync(selectedHeight, {
+        chunkSize: 4,
+        onProgress: (done, count) => setKeysetGenProgress({ done, total: count }),
+      });
+      const rec = createKeysetRecordFromKeyset(
+        ks,
+        `Elysium Locker WOTS+ Keyset (h=${selectedHeight} · ${total} keys)`
+      );
+      saveStoredKeysetRecord(rec);
+      onKeysetUpdated(rec);
+      downloadKeysetJson(rec);
+      setKeysetNotice({
+        ok: true,
+        msg: `Generated ${total}-leaf WOTS+ keyset (h=${selectedHeight}) & downloaded backup JSON. Root: ${truncateHex(
+          ks.merkleRoot,
+          12,
+          8
+        )}`,
+      });
+    } catch (err) {
+      setKeysetNotice({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Failed to generate WOTS+ keyset",
+      });
+    } finally {
+      setGeneratingKeyset(false);
+      setKeysetGenProgress(null);
+    }
   }
 
   async function handleImportKeysetFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -588,22 +609,20 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as StoredKeysetRecord | EncryptedKeysetBundle;
-      let restored: StoredKeysetRecord;
+      let rawRestored: unknown;
       if ("format" in parsed && parsed.format === "QUANTUM_DEX_WOTS_KEYSET_ENCRYPTED_V1") {
         const pass = window.prompt("Enter backup passphrase to decrypt this WOTS+ keyset:");
         if (!pass) return;
-        restored = await decryptKeysetBundle(parsed, pass.trim());
+        rawRestored = await decryptKeysetBundle(parsed, pass.trim());
       } else {
-        restored = parsed as StoredKeysetRecord;
+        rawRestored = parsed;
       }
-      if (!restored.masterSeed || !restored.merkleRoot || !restored.pubSeed) {
-        throw new Error("Invalid WOTS+ keyset JSON file.");
-      }
+      const restored = normalizeImportedKeysetRecord(rawRestored);
       saveStoredKeysetRecord(restored);
       onKeysetUpdated(restored);
       setKeysetNotice({
         ok: true,
-        msg: `Loaded WOTS+ keyset ${truncateHex(restored.merkleRoot, 10, 8)} (h=${restored.treeHeight}).`,
+        msg: `Loaded WOTS+ keyset ${truncateHex(restored.merkleRoot, 10, 8)} (h=${restored.treeHeight} · ${1 << restored.treeHeight} keys).`,
       });
     } catch (err) {
       setKeysetNotice({
@@ -813,22 +832,40 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
     setStagedNewKeyset(null);
   }
 
-  function handleGenerateStagedRotationKeyset() {
-    const ks = generateWotsKeyset(rotateHeight);
-    const rec = createKeysetRecordFromKeyset(
-      ks,
-      `Rotated Locker WOTS+ Keyset (h=${rotateHeight})`
-    );
-    downloadKeysetJson(rec);
-    setStagedNewKeyset(rec);
-    setDrawerStatus({
-      ok: true,
-      msg: `Generated & downloaded new h=${rotateHeight} keyset backup (Root: ${truncateHex(
-        rec.merkleRoot,
-        10,
-        8
-      )}). Submit Rotate Keyset below to activate it on-chain.`,
-    });
+  async function handleGenerateStagedRotationKeyset() {
+    const selectedHeight = rotateHeight;
+    const total = 1 << selectedHeight;
+    setGeneratingRotationKeyset(true);
+    setRotationGenProgress({ done: 0, total });
+    setDrawerStatus(null);
+    try {
+      const ks = await generateWotsKeysetAsync(selectedHeight, {
+        chunkSize: 4,
+        onProgress: (done, count) => setRotationGenProgress({ done, total: count }),
+      });
+      const rec = createKeysetRecordFromKeyset(
+        ks,
+        `Rotated Locker WOTS+ Keyset (h=${selectedHeight} · ${total} keys)`
+      );
+      downloadKeysetJson(rec);
+      setStagedNewKeyset(rec);
+      setDrawerStatus({
+        ok: true,
+        msg: `Generated & downloaded new h=${selectedHeight} (${total}-leaf) keyset backup (Root: ${truncateHex(
+          rec.merkleRoot,
+          10,
+          8
+        )}). Submit Rotate Keyset below to activate it on-chain.`,
+      });
+    } catch (err) {
+      setDrawerStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Failed to generate rotation keyset",
+      });
+    } finally {
+      setGeneratingRotationKeyset(false);
+      setRotationGenProgress(null);
+    }
   }
 
   async function handleCopyRoot(lockId: string, root: string) {
@@ -1511,10 +1548,75 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
                 </>
               ) : (
                 <div style={{ color: "#c2c8d0", marginBottom: "10px" }}>
-                  No browser WOTS+ keyset is loaded yet. Generate &amp; download a fresh 64-leaf
-                  post-quantum keyset in 1 click, or import an existing backup JSON. Tokens locked
-                  here can <strong>only</strong> be withdrawn, extended, or rotated with this
-                  WOTS+ Merkle tree — zero ECDSA custody.
+                  No browser WOTS+ keyset is loaded yet. Select a keyset depth (64, 128, or 256
+                  keys) and generate &amp; download a fresh post-quantum keyset in 1 click, or
+                  import an existing backup JSON. Tokens locked here can <strong>only</strong> be
+                  withdrawn, extended, or rotated with this WOTS+ Merkle tree — zero ECDSA custody.
+                </div>
+              )}
+
+              {/* COMPACT KEYSET DEPTH SELECTOR */}
+              <div style={{ marginBottom: "10px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    fontSize: "10px",
+                    color: "var(--stage-slate)",
+                    marginBottom: "6px",
+                  }}
+                >
+                  <span>KEYSET DEPTH (ON-CHAIN UINT256 BITMAP)</span>
+                  <span>
+                    h={lockerTreeHeight} · {1 << lockerTreeHeight} leaves
+                  </span>
+                </div>
+                <div className="preset-row" style={{ marginBottom: 0 }}>
+                  {KEYSET_DEPTH_OPTIONS.map((opt) => (
+                    <button
+                      key={`locker-depth-${opt.treeHeight}`}
+                      type="button"
+                      className="preset-chip"
+                      data-active={lockerTreeHeight === opt.treeHeight}
+                      disabled={generatingKeyset}
+                      onClick={() => setLockerTreeHeight(opt.treeHeight)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {generatingKeyset && keysetGenProgress && (
+                <div style={{ marginBottom: "10px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: "10.5px",
+                      color: "var(--cyan)",
+                    }}
+                  >
+                    <span>Deriving {keysetGenProgress.total}-leaf WOTS+ tree...</span>
+                    <span>
+                      {keysetGenProgress.done} / {keysetGenProgress.total} (
+                      {Math.round(
+                        (keysetGenProgress.done / Math.max(1, keysetGenProgress.total)) * 100
+                      )}
+                      %)
+                    </span>
+                  </div>
+                  <div className="progress-track" style={{ marginBottom: 0 }}>
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${Math.round(
+                          (keysetGenProgress.done / Math.max(1, keysetGenProgress.total)) * 100
+                        )}%`,
+                      }}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -1522,16 +1624,16 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
                 <button
                   type="button"
                   className="btn-terminal"
-                  onClick={handleGenerateAndDownloadKeyset}
+                  onClick={() => void handleGenerateAndDownloadKeyset()}
                   disabled={generatingKeyset}
                 >
                   <KeyRound size={13} />
                   <span>
-                    {generatingKeyset
-                      ? "Deriving WOTS+ Tree..."
+                    {generatingKeyset && keysetGenProgress
+                      ? `Deriving ${keysetGenProgress.done}/${keysetGenProgress.total} Leaves...`
                       : keysetRecord
-                      ? "Generate & Download Fresh Keyset"
-                      : "Generate & Download WOTS+ Keyset"}
+                      ? `Generate & Download ${1 << lockerTreeHeight}-Key Keyset`
+                      : `Generate & Download ${1 << lockerTreeHeight}-Key WOTS+ Keyset`}
                   </span>
                 </button>
 
@@ -2203,46 +2305,93 @@ export function LockerTab({ keysetRecord, onKeysetUpdated }: LockerTabProps) {
 
                           {rotateMode === "generate" ? (
                             <div style={{ marginBottom: "12px" }}>
-                              <div className="field-row-2" style={{ alignItems: "end" }}>
-                                <div className="field-group" style={{ marginBottom: 0 }}>
-                                  <label
-                                    className="field-label"
-                                    htmlFor={`rot-h-${lock.lockId}`}
-                                  >
-                                    <span>New Tree Height</span>
-                                  </label>
-                                  <select
-                                    id={`rot-h-${lock.lockId}`}
-                                    className="field-select"
-                                    value={rotateHeight}
-                                    onChange={(e) => {
-                                      setRotateHeight(Number(e.target.value));
-                                      setStagedNewKeyset(null);
+                              <div className="field-group" style={{ marginBottom: "10px" }}>
+                                <div className="field-label">
+                                  <span>New Keyset Depth</span>
+                                  <span className="field-hint">
+                                    h={rotateHeight} ({1 << rotateHeight} leaves)
+                                  </span>
+                                </div>
+                                <div className="preset-row" style={{ marginBottom: 0 }}>
+                                  {KEYSET_DEPTH_OPTIONS.map((opt) => (
+                                    <button
+                                      key={`rot-depth-${lock.lockId}-${opt.treeHeight}`}
+                                      type="button"
+                                      className="preset-chip"
+                                      data-active={rotateHeight === opt.treeHeight}
+                                      disabled={generatingRotationKeyset}
+                                      onClick={() => {
+                                        setRotateHeight(opt.treeHeight);
+                                        setStagedNewKeyset(null);
+                                      }}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {generatingRotationKeyset && rotationGenProgress && (
+                                <div style={{ marginBottom: "10px" }}>
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      justifyContent: "space-between",
+                                      fontSize: "10.5px",
+                                      color: "var(--cyan)",
                                     }}
                                   >
-                                    <option value={4}>Height 4 (16 leaves)</option>
-                                    <option value={5}>Height 5 (32 leaves)</option>
-                                    <option value={6}>Height 6 (64 leaves · Default)</option>
-                                    <option value={7}>Height 7 (128 leaves)</option>
-                                  </select>
+                                    <span>
+                                      Deriving {rotationGenProgress.total}-leaf rotation tree...
+                                    </span>
+                                    <span>
+                                      {rotationGenProgress.done} / {rotationGenProgress.total} (
+                                      {Math.round(
+                                        (rotationGenProgress.done /
+                                          Math.max(1, rotationGenProgress.total)) *
+                                          100
+                                      )}
+                                      %)
+                                    </span>
+                                  </div>
+                                  <div className="progress-track" style={{ marginBottom: 0 }}>
+                                    <div
+                                      className="progress-fill"
+                                      style={{
+                                        width: `${Math.round(
+                                          (rotationGenProgress.done /
+                                            Math.max(1, rotationGenProgress.total)) *
+                                            100
+                                        )}%`,
+                                      }}
+                                    />
+                                  </div>
                                 </div>
+                              )}
 
-                                <button
-                                  type="button"
-                                  className="btn-terminal btn-terminal--ghost"
-                                  onClick={handleGenerateStagedRotationKeyset}
-                                >
-                                  <Download size={13} />
-                                  <span>Generate &amp; Download New Keyset</span>
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                className="btn-terminal btn-terminal--ghost"
+                                disabled={generatingRotationKeyset}
+                                onClick={() => void handleGenerateStagedRotationKeyset()}
+                              >
+                                <Download size={13} />
+                                <span>
+                                  {generatingRotationKeyset && rotationGenProgress
+                                    ? `Deriving ${rotationGenProgress.done}/${rotationGenProgress.total}...`
+                                    : `Generate & Download ${1 << rotateHeight}-Key Backup`}
+                                </span>
+                              </button>
 
                               {stagedNewKeyset && (
                                 <div className="status-box status-box--ok">
                                   <div>
                                     STAGED NEW ROOT: {stagedNewKeyset.merkleRoot}
                                   </div>
-                                  <div>PUBSEED: {stagedNewKeyset.pubSeed}</div>
+                                  <div>
+                                    PUBSEED: {stagedNewKeyset.pubSeed} (h={stagedNewKeyset.treeHeight} ·{" "}
+                                    {1 << stagedNewKeyset.treeHeight} leaves)
+                                  </div>
                                 </div>
                               )}
                             </div>

@@ -1,5 +1,10 @@
-import type { Hex } from "viem";
-import { type WotsKeyset, generateWotsKeyset } from "./wots";
+import { type Hex, isHex } from "viem";
+import {
+  type WotsKeyset,
+  WOTS_SPEC,
+  deserializeWotsKeyset,
+  generateWotsKeyset,
+} from "./wots";
 
 export const KEYSET_STORAGE_KEY = "quantum_dex_wots_keyset_v1";
 
@@ -12,6 +17,7 @@ export interface StoredKeysetRecord {
   treeHeight: number;
   merkleRoot: Hex;
   usedLeaves: number[];
+  leaves?: Hex[];
 }
 
 export interface EncryptedKeysetBundle {
@@ -26,6 +32,88 @@ export interface EncryptedKeysetBundle {
   pubSeed: Hex;
   treeHeight: number;
   createdAt: number;
+}
+
+function parseOptionalLeaves(
+  rawLeaves: unknown,
+  treeHeight: number
+): Hex[] | undefined {
+  if (!Array.isArray(rawLeaves)) return undefined;
+  const expected = 1 << treeHeight;
+  if (rawLeaves.length !== expected) return undefined;
+  if (!rawLeaves.every((item) => typeof item === "string" && isHex(item) && item.length === 66)) {
+    return undefined;
+  }
+  return rawLeaves as Hex[];
+}
+
+export function normalizeImportedKeysetRecord(raw: unknown): StoredKeysetRecord {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Invalid keyset backup JSON object.");
+  }
+  const obj = raw as Partial<StoredKeysetRecord>;
+  if (
+    typeof obj.masterSeed !== "string" ||
+    !isHex(obj.masterSeed) ||
+    obj.masterSeed.length !== 66 ||
+    typeof obj.pubSeed !== "string" ||
+    !isHex(obj.pubSeed) ||
+    obj.pubSeed.length !== 66 ||
+    typeof obj.merkleRoot !== "string" ||
+    !isHex(obj.merkleRoot) ||
+    obj.merkleRoot.length !== 66
+  ) {
+    throw new Error("Invalid keyset backup: missing or malformed masterSeed, pubSeed, or merkleRoot.");
+  }
+
+  const treeHeight =
+    typeof obj.treeHeight === "number" && Number.isInteger(obj.treeHeight)
+      ? obj.treeHeight
+      : WOTS_SPEC.defaultTreeHeight;
+
+  if (treeHeight < WOTS_SPEC.minTreeHeight || treeHeight > WOTS_SPEC.maxTreeHeight) {
+    throw new Error(
+      `Unsupported keyset treeHeight ${treeHeight} (expected ${WOTS_SPEC.minTreeHeight}..${WOTS_SPEC.maxTreeHeight}).`
+    );
+  }
+
+  const capacity = 1 << treeHeight;
+  const leaves = parseOptionalLeaves(obj.leaves, treeHeight);
+  const usedLeaves = Array.isArray(obj.usedLeaves)
+    ? Array.from(
+        new Set(
+          obj.usedLeaves.filter(
+            (n): n is number => Number.isInteger(n) && n >= 0 && n < capacity
+          )
+        )
+      ).sort((a, b) => a - b)
+    : [];
+
+  // Validate cryptographic consistency & hydrate leaves for fast future signing
+  const verified = deserializeWotsKeyset({
+    version: 1,
+    masterSeed: obj.masterSeed as Hex,
+    pubSeed: obj.pubSeed as Hex,
+    treeHeight,
+    merkleRoot: obj.merkleRoot as Hex,
+    leaves,
+    usedLeaves,
+  });
+
+  return {
+    version: 1,
+    label:
+      typeof obj.label === "string" && obj.label.trim().length > 0
+        ? obj.label.trim()
+        : `Elysium PQ Keyset (h=${treeHeight})`,
+    createdAt: typeof obj.createdAt === "number" ? obj.createdAt : Date.now(),
+    masterSeed: verified.masterSeed,
+    pubSeed: verified.pubSeed,
+    treeHeight: verified.treeHeight,
+    merkleRoot: verified.merkleRoot,
+    usedLeaves,
+    leaves: [...verified.leaves],
+  };
 }
 
 export function loadStoredKeysetRecord(): StoredKeysetRecord | null {
@@ -43,6 +131,7 @@ export function loadStoredKeysetRecord(): StoredKeysetRecord | null {
     ) {
       return null;
     }
+    const leaves = parseOptionalLeaves(parsed.leaves, parsed.treeHeight);
     return {
       version: 1,
       label: typeof parsed.label === "string" ? parsed.label : "Primary PQ Keyset",
@@ -54,6 +143,7 @@ export function loadStoredKeysetRecord(): StoredKeysetRecord | null {
       usedLeaves: Array.isArray(parsed.usedLeaves)
         ? parsed.usedLeaves.filter((n): n is number => Number.isInteger(n) && n >= 0)
         : [],
+      ...(leaves ? { leaves } : {}),
     };
   } catch {
     return null;
@@ -83,10 +173,23 @@ export function createKeysetRecordFromKeyset(
     treeHeight: keyset.treeHeight,
     merkleRoot: keyset.merkleRoot,
     usedLeaves: [],
+    leaves: [...keyset.leaves],
   };
 }
 
 export function hydrateKeyset(record: StoredKeysetRecord): WotsKeyset {
+  const cachedLeaves = parseOptionalLeaves(record.leaves, record.treeHeight);
+  if (cachedLeaves) {
+    return deserializeWotsKeyset({
+      version: 1,
+      masterSeed: record.masterSeed,
+      pubSeed: record.pubSeed,
+      treeHeight: record.treeHeight,
+      merkleRoot: record.merkleRoot,
+      leaves: cachedLeaves,
+      usedLeaves: record.usedLeaves,
+    });
+  }
   return generateWotsKeyset(record.treeHeight, record.masterSeed);
 }
 

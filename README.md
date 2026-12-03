@@ -22,7 +22,7 @@
   <img src="assets/architecture.svg" alt="Quantum DEX Architecture: Browser 64-Leaf WOTS+ Keyset -> Signed RFQ Quote Relayer -> QuantumDexRouter -> QuantumQuoteVault" width="100%" />
 </p>
 
-1. **Browser 64-Leaf WOTS+ Keyset (`src/lib/wots.ts`)** — Generates a CSPRNG master seed and `pubSeed` client-side, derives 64 one-time `WOTS+` public keys (`w = 16`, 67 Keccak256 chains), builds the height-6 Merkle root, and registers `(merkleRoot, pubSeed, treeHeight)` on `QuantumQuoteVault`.
+1. **Browser 64 / 128 / 256-Leaf WOTS+ Keysets (`src/lib/wots.ts`)** — Generates a CSPRNG master seed and `pubSeed` client-side with selectable depth (**`64 Keys · Fast`** `h=6`, **`128 Keys · Active`** `h=7`, or **`256 Keys · Desk Max`** `h=8` up to the on-chain `uint256` bitmap ceiling), non-blocking chunked derivation with live progress bar, full backward compatibility for older 64-leaf JSON backups, and on-chain `(merkleRoot, pubSeed, treeHeight)` registration on `QuantumQuoteVault` and `QuantumTokenLocker`.
 2. **Signed RFQ Quote Relayer (`src/app/api/quotes/route.ts`, `src/lib/quoteStore.ts`)** — Makers sign domain-separated `quoteDigest` payloads off-chain with an unused leaf. The backend verifies the 67-chain `WOTS+` Merkle proof before indexing quotes in Neon Postgres (`pg`, auto-initializing the `quantum_quotes` table when `DATABASE_URL` is configured, with automatic in-memory fallback when unset).
 3. **Atomic Settlement Router (`contracts/src/QuantumDexRouter.sol`)** — Permissionless pair factory (`createPair`) and atomic RFQ settlement (`fillQuantumQuote`). Consumes the quote digest on-chain, pulls taker payment tokens directly into `QuantumQuoteVault`, and credits the maker's quantum-locked vault balance.
 4. **Post-Quantum Custody Vault (`contracts/src/QuantumQuoteVault.sol`)** — Tracks single-use leaves via a single-slot `uint256` bitmap (`usedLeafBitmap[account][epoch]`), verifies every proof through `WOTSPlusVerifier.sol`, enforces balance-guarded PQ keyset rotation (`rotateKeysetWithPQProof`), and allows any relayer or fresh EOA to submit `withdrawWithPQProof`.
@@ -106,6 +106,41 @@ Makers who want OTC quote privacy without elliptic-curve ZK circuits can switch 
 
 ---
 
+## Open Maker SDK & 256-Key Desk Guide (`sdk/`)
+
+Active market makers and OTC desks can run up to **256 one-time WOTS+ signatures per epoch** (tree height `8`, saturating the live `uint256` `usedLeafBitmap` slot on `QuantumQuoteVault` and `QuantumTokenLocker`) either in-browser or headlessly via the zero-mock TypeScript SDK (`sdk/quantumMakerSdk.ts`) and quoting CLI (`sdk/maker-bot.ts`).
+
+### Programmatic SDK Exports (`sdk/quantumMakerSdk.ts`)
+
+- `generateMakerKeyset(treeHeight?: 6 | 7 | 8)` / `loadMakerKeyset(filePath)` / `saveMakerKeyset(filePath, keyset)` — Generate, persist, and reload portable JSON keysets (100% interchangeable with browser Vault/Locker JSON exports, including legacy 64-leaf files).
+- `fetchLivePairs(apiBaseUrl)` — Reads live on-chain registered pairs and token metadata from `/api/pairs`.
+- `getNextUnusedLeaf(rpcUrl, vaultAddress, makerRoot, totalLeaves)` — Reads on-chain `usedLeafBitmap` & `isLeafUsed` on `QuantumQuoteVault` so automated bots never double-spend a WOTS+ leaf.
+- `signAndPublishPublicQuote(...)` — Signs a domain-separated `QuantumDexRouter` WOTS+ quote, verifies locally, and publishes to `/api/quotes`.
+- `signAndPublishSealedQuote(...)` — Signs a WOTS+ quote, seals it locally with AES-256-GCM + Keccak256 commitment (`encryptSealedQuote`), publishes the opaque envelope to `/api/sealed-quotes`, and returns the private `#key=` desk URL.
+
+### Headless Quoting Bot CLI (`sdk/maker-bot.ts`)
+
+```bash
+# 1. Inspect all CLI flags
+npx tsx sdk/maker-bot.ts --help
+
+# 2. Generate a 256-key (h=8 · Desk Max) maker keyset JSON (register its merkleRoot in Vault)
+npx tsx sdk/maker-bot.ts --generate-keyset --height 8 --keyset ./maker-keyset.json --maker 0xYourAddress
+
+# 3. Dry-run a Sealed Private RFQ quote (verifies WOTS+ & AES-256-GCM locally, zero HTTP calls)
+npx tsx sdk/maker-bot.ts --dry-run --pair QNTM/WHYPE --side sell --base-amount 100 --price 0.01 --ttl 600 --mode sealed
+
+# 4. Publish a live Public Book quote to https://qntmdex.fun/api/quotes
+npx tsx sdk/maker-bot.ts --pair QNTM/WHYPE --side sell --base-amount 500 --price 0.012 \
+  --ttl 600 --mode public --keyset ./maker-keyset.json --api https://qntmdex.fun
+
+# 5. Publish a live Sealed Private RFQ quote and print the private #key= desk invite URL
+npx tsx sdk/maker-bot.ts --pair QNTM/WHYPE --side buy --base-amount 250 --price 0.011 \
+  --ttl 600 --mode sealed --keyset ./maker-keyset.json --api https://qntmdex.fun
+```
+
+---
+
 ## Honest EVM Threat Model
 
 EVM networks still require an outer transaction sender to pay execution gas in native `HYPE`. Quantum DEX strictly separates **gas transport** from **custody and trade authorization** so a compromised ECDSA private key cannot steal vaulted assets or forge quotes:
@@ -127,9 +162,10 @@ cp .env.example .env.local
 # 2. Run Solidity test suite (7/7 Foundry tests including cross-language parity & replay guards)
 cd contracts && forge test -vv && cd ..
 
-# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ cryptographic parity & Sealed Private RFQ round-trip
+# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ parity, Sealed Private RFQ, & Maker SDK (64/128/256-leaf)
 npx tsx scripts/test-wots-parity.ts
 npx tsx scripts/test-sealed-rfq.ts
+npx tsx scripts/test-maker-sdk.ts
 
 # 4. Run production Next.js build (PostgreSQL schema auto-initializes when DATABASE_URL is set)
 npm run build

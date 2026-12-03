@@ -334,7 +334,38 @@ curl -s -X POST https://qntmdex.fun/api/verify \\
   -d '{"digest":"0x...","pubSeed":"0x...","expectedRoot":"0x...","proof":{"leafIndex":0,"signature":["0x..."],"merklePath":["0x..."]}}'`}</pre>
       </section>
 
-      {/* SECTION 6: OPEN SOURCE & SECURITY CONTRIBUTIONS */}
+      {/* SECTION 6: OPEN MAKER SDK & 256-KEY DESK GUIDE */}
+      <section className="docs-section">
+        <h2 className="docs-h2">6. Open Maker SDK &amp; 256-Key Desk Guide</h2>
+        <p className="docs-p">
+          Both <code>QuantumQuoteVault</code> and <code>QuantumTokenLocker</code>{" "}
+          support Merkle tree heights up to <strong>8 (256 one-time WOTS+ keys)</strong>{" "}
+          inside a single <code>uint256</code> leaf-burn bitmap. Generate{" "}
+          <code>64 Keys · Fast</code> (h=6), <code>128 Keys · Active</code> (h=7), or{" "}
+          <code>256 Keys · Desk Max</code> (h=8) keysets in the browser terminal or
+          programmatically via <code>sdk/quantumMakerSdk.ts</code> and the headless
+          quoting CLI <code>sdk/maker-bot.ts</code>:
+        </p>
+
+        <pre className="docs-code">{`# 1. Inspect CLI options
+npx tsx sdk/maker-bot.ts --help
+
+# 2. Generate a 256-leaf (h=8, Desk Max) WOTS+ maker keyset JSON
+npx tsx sdk/maker-bot.ts --generate-keyset --height 8 --keyset ./maker-keyset.json --maker 0xYourAddress
+
+# 3. Dry-run a Sealed Private RFQ quote (local WOTS+ + AES-256-GCM verification, zero HTTP calls)
+npx tsx sdk/maker-bot.ts --dry-run --pair QNTM/WHYPE --side sell --base-amount 100 --price 0.01 --ttl 600 --mode sealed
+
+# 4. Publish a live Public Book quote (reads on-chain usedLeafBitmap / isLeafUsed first)
+npx tsx sdk/maker-bot.ts --pair QNTM/WHYPE --side sell --base-amount 500 --price 0.012 \\
+  --ttl 600 --mode public --keyset ./maker-keyset.json --api https://qntmdex.fun
+
+# 5. Publish a live Sealed Private RFQ quote and output the private #key= desk URL
+npx tsx sdk/maker-bot.ts --pair QNTM/WHYPE --side buy --base-amount 250 --price 0.011 \\
+  --ttl 600 --mode sealed --keyset ./maker-keyset.json --api https://qntmdex.fun`}</pre>
+      </section>
+
+      {/* SECTION 7: OPEN SOURCE & SECURITY CONTRIBUTIONS */}
       <section className="docs-section">
         <div className="docs-contrib-callout">
           <div className="docs-contrib-eyebrow">
