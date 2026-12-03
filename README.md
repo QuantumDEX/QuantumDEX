@@ -27,6 +27,7 @@
 3. **Atomic Settlement Router (`contracts/src/QuantumDexRouter.sol`)** — Permissionless pair factory (`createPair`) and atomic RFQ settlement (`fillQuantumQuote`). Consumes the quote digest on-chain, pulls taker payment tokens directly into `QuantumQuoteVault`, and credits the maker's quantum-locked vault balance.
 4. **Post-Quantum Custody Vault (`contracts/src/QuantumQuoteVault.sol`)** — Tracks single-use leaves via a single-slot `uint256` bitmap (`usedLeafBitmap[account][epoch]`), verifies every proof through `WOTSPlusVerifier.sol`, enforces balance-guarded PQ keyset rotation (`rotateKeysetWithPQProof`), and allows any relayer or fresh EOA to submit `withdrawWithPQProof`.
 5. **Montra Token Hardening / WOTS+ Locker (`contracts/src/QuantumTokenLocker.sol`, `/app?tab=locker`, `/api/locks`)** — Permissionlessly locks any existing Montra or Elysium ERC-20 treasury or team allocation under a WOTS+ Merkle root and timelock (`createLock`), optionally auto-registering a `(token, quoteToken)` pair on `QuantumDexRouter` in the same transaction. All post-lock mutations — withdrawals (`withdrawWithWOTS`), timelock extensions (`extendUnlockWithWOTS`), and keyset rotations (`rotateKeysetWithWOTS`) — require a single-use WOTS+ Merkle proof and can be relayed by any wallet with zero ECDSA custody.
+6. **Sealed Private RFQ (`src/lib/sealedRfq.ts`, `/api/sealed-quotes`, `/app?tab=trade`)** — Pure post-quantum hash-committed OTC quotes using client-side WebCrypto **AES-256-GCM** (256-bit key derived via `keccak256` of a 32-byte CSPRNG secret) paired with a domain-separated **Keccak256** commitment (`QUANTUM_SEALED_RFQ_V1`) — zero elliptic-curve ZK. Makers seal their signed WOTS+ quote locally, publish only the opaque ciphertext, commitment, `pairId`, and `expiry` to `/api/sealed-quotes`, and share a private `#key=` URL fragment link that never leaves the browser. Takers decrypt locally, verify `COMMITMENT MATCHED (KECCAK256)` + the 67-chain WOTS+ proof, and settle directly on-chain through the existing `QuantumDexRouter.fillQuantumQuote`.
 
 ---
 
@@ -94,6 +95,17 @@ Any Montra or Elysium ERC-20 project can harden team, treasury, or liquidity all
 
 ---
 
+## Sealed Private RFQ (Hash-Committed OTC Desk)
+
+Makers who want OTC quote privacy without elliptic-curve ZK circuits can switch the **Post PQ Quote** form in **`/app?tab=trade`** from **Public Book** to **Sealed Private RFQ (Hash-Committed)**:
+
+1. **Client-Side Sealing (`src/lib/sealedRfq.ts`)** — After signing a standard 67-chain WOTS+ quote, the browser generates a 32-byte CSPRNG `secret` (`base64url`), derives a 256-bit AES-GCM key via `keccak256(secret)`, computes the canonical Keccak256 commitment `keccak256("QUANTUM_SEALED_RFQ_V1" || salt || keccak256(canonicalJson))`, and encrypts the full quote + WOTS+ proof with a fresh 12-byte IV.
+2. **Zero-Leak Storage (`/api/sealed-quotes` & `/api/sealed-quotes/[id]`)** — The backend (`sealed_quotes` table in Neon Postgres with automatic cold-start bootstrap and in-memory fallback) stores **only** `id`, `pairId`, `baseToken`, `quoteToken`, `commitment`, `salt`, `iv`, `ciphertext`, `expiry`, and `status`. The server explicitly rejects any request containing plaintext amounts, prices, maker addresses, secrets, or WOTS+ signatures.
+3. **Private `#key=` Desk Invite Link** — The maker receives a 1-click copyable URL (`https://qntmdex.fun/app?tab=trade&sealed=<id>#key=<secret>`). Per RFC 3986, the `#key=` URL fragment is never transmitted in HTTP requests or server logs.
+4. **Local Verification & Atomic On-Chain Settlement** — When the taker opens the link (or selects `[Unlock with Key]` in the **Sealed Commitments** strip), the browser decrypts locally, asserts `computeSealedCommitment(plaintext, salt) === commitment` (**`COMMITMENT MATCHED (KECCAK256)`**), validates the 67-chain WOTS+ proof, and settles directly through the live `QuantumDexRouter` (`0xEd547718Cc99e322fbD777363CeE88a75dD2C06c`), then marks the envelope filled via `PATCH /api/sealed-quotes/[id]` with an on-chain verified `txHash`.
+
+---
+
 ## Honest EVM Threat Model
 
 EVM networks still require an outer transaction sender to pay execution gas in native `HYPE`. Quantum DEX strictly separates **gas transport** from **custody and trade authorization** so a compromised ECDSA private key cannot steal vaulted assets or forge quotes:
@@ -115,8 +127,9 @@ cp .env.example .env.local
 # 2. Run Solidity test suite (7/7 Foundry tests including cross-language parity & replay guards)
 cd contracts && forge test -vv && cd ..
 
-# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ cryptographic parity
+# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ cryptographic parity & Sealed Private RFQ round-trip
 npx tsx scripts/test-wots-parity.ts
+npx tsx scripts/test-sealed-rfq.ts
 
 # 4. Run production Next.js build (PostgreSQL schema auto-initializes when DATABASE_URL is set)
 npm run build

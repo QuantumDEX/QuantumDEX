@@ -50,3 +50,44 @@ export const quotes = pgTable(
 
 export type QuoteRow = typeof quotes.$inferSelect;
 export type NewQuoteRow = typeof quotes.$inferInsert;
+
+export type SealedQuoteStatus = "sealed" | "filled" | "cancelled";
+
+/**
+ * Companion table for Pipeline #2 — Sealed Private RFQ.
+ * PRIVACY INVARIANT: Never stores secret, baseAmount, quoteAmount, price,
+ * maker, makerRoot, pubSeed, or WOTS+ signature — only opaque ciphertext,
+ * Keccak256 commitment, pair metadata, and expiry.
+ */
+export const sealedQuotes = pgTable(
+  "sealed_quotes",
+  {
+    id: text("id").primaryKey(),
+    pairId: text("pair_id").notNull(),
+    baseToken: text("base_token").notNull(),
+    quoteToken: text("quote_token").notNull(),
+    commitment: text("commitment").notNull().unique(),
+    salt: text("salt").notNull(),
+    iv: text("iv").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+    expiry: bigint("expiry", { mode: "bigint" }).notNull(),
+    status: text("status")
+      .$type<SealedQuoteStatus>()
+      .notNull()
+      .default("sealed"),
+    fillTxHash: text("fill_tx_hash"),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    index("idx_sealed_quotes_pair_status_expiry").on(
+      table.pairId,
+      table.status,
+      table.expiry
+    ),
+    index("idx_sealed_quotes_status_expiry").on(table.status, table.expiry),
+    index("idx_sealed_quotes_commitment").on(table.commitment),
+  ]
+);
+
+export type SealedQuoteRow = typeof sealedQuotes.$inferSelect;
+export type NewSealedQuoteRow = typeof sealedQuotes.$inferInsert;
