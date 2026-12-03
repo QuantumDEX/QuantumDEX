@@ -28,9 +28,12 @@ const tiny5 = Tiny5({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://qntmdex.fun"),
-  title: "Quantum DEX (QNTM) — Post-Quantum RFQ DEX on Elysium",
+  title: {
+    default: "Quantum DEX — Post-Quantum WOTS+ RFQ DEX on Elysium",
+    template: "%s | Quantum DEX",
+  },
   description:
-    "Hash-based WOTS+ post-quantum quote pairs, Merkle custody vaults, and atomic RFQ settlement on Elysium (Chain ID 99901).",
+    "Open-source post-quantum RFQ DEX and Merkle custody vault on Elysium (99901). Zero ECDSA for custody or quotes — pure on-chain WOTS+ hash verification.",
   alternates: {
     canonical: "https://qntmdex.fun",
   },
@@ -38,17 +41,26 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://qntmdex.fun",
     siteName: "Quantum DEX",
-    title: "Quantum DEX (QNTM) — Post-Quantum RFQ DEX on Elysium",
+    title: "Quantum DEX — Post-Quantum WOTS+ RFQ DEX on Elysium",
     description:
-      "Hash-based WOTS+ post-quantum quote pairs, Merkle custody vaults, and atomic RFQ settlement on Elysium (Chain ID 99901).",
+      "Open-source post-quantum RFQ DEX & Merkle custody vault on Elysium. Zero ECDSA — pure on-chain WOTS+ verification.",
+    images: [
+      {
+        url: "https://qntmdex.fun/og-banner.png",
+        width: 1200,
+        height: 630,
+        alt: "Quantum DEX — Post-Quantum WOTS+ RFQ DEX & Vault on Elysium",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     site: "@QntmDex",
     creator: "@QntmDex",
-    title: "Quantum DEX (QNTM) — Post-Quantum RFQ DEX on Elysium",
+    title: "Quantum DEX — Post-Quantum WOTS+ RFQ DEX on Elysium",
     description:
-      "Hash-based WOTS+ post-quantum quote pairs, Merkle custody vaults, and atomic RFQ settlement on Elysium (Chain ID 99901).",
+      "Open-source post-quantum RFQ DEX & Merkle custody vault on Elysium. Zero ECDSA — pure on-chain WOTS+ verification.",
+    images: ["https://qntmdex.fun/og-banner.png"],
   },
 };
 
