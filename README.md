@@ -28,6 +28,7 @@
 4. **Post-Quantum Custody Vault (`contracts/src/QuantumQuoteVault.sol`)** — Tracks single-use leaves via a single-slot `uint256` bitmap (`usedLeafBitmap[account][epoch]`), verifies every proof through `WOTSPlusVerifier.sol`, enforces balance-guarded PQ keyset rotation (`rotateKeysetWithPQProof`), and allows any relayer or fresh EOA to submit `withdrawWithPQProof`.
 5. **Montra Token Hardening / WOTS+ Locker (`contracts/src/QuantumTokenLocker.sol`, `/app?tab=locker`, `/api/locks`)** — Permissionlessly locks any existing Montra or Elysium ERC-20 treasury or team allocation under a WOTS+ Merkle root and timelock (`createLock`), optionally auto-registering a `(token, quoteToken)` pair on `QuantumDexRouter` in the same transaction. All post-lock mutations — withdrawals (`withdrawWithWOTS`), timelock extensions (`extendUnlockWithWOTS`), and keyset rotations (`rotateKeysetWithWOTS`) — require a single-use WOTS+ Merkle proof and can be relayed by any wallet with zero ECDSA custody.
 6. **Sealed Private RFQ (`src/lib/sealedRfq.ts`, `/api/sealed-quotes`, `/app?tab=trade`)** — Pure post-quantum hash-committed OTC quotes using client-side WebCrypto **AES-256-GCM** (256-bit key derived via `keccak256` of a 32-byte CSPRNG secret) paired with a domain-separated **Keccak256** commitment (`QUANTUM_SEALED_RFQ_V1`) — zero elliptic-curve ZK. Makers seal their signed WOTS+ quote locally, publish only the opaque ciphertext, commitment, `pairId`, and `expiry` to `/api/sealed-quotes`, and share a private `#key=` URL fragment link that never leaves the browser. Takers decrypt locally, verify `COMMITMENT MATCHED (KECCAK256)` + the 67-chain WOTS+ proof, and settle directly on-chain through the existing `QuantumDexRouter.fillQuantumQuote`.
+7. **Cross-Chain Atomic Swaps (`contracts/src/QuantumHTLC.sol`, `/app?tab=htlc`, `/api/htlc`)** — Permissionless, zero-bridge Hash-Time-Locked Contracts (HTLC) supporting both native `HYPE` (`lockNative`) and arbitrary/fee-on-transfer ERC-20 tokens (`lockERC20`) under pure 256-bit `keccak256` hashlocks and timestamp timelocks. Zero admin keys, zero upgradeability, zero bridge multisigs, and zero ECDSA signature recovery; both `claim(swapId, preimage)` and expired `refund(swapId)` are relayer-agnostic and route funds strictly to the immutable `recipient` or `sender`.
 
 ---
 
@@ -44,6 +45,7 @@
 | **`QuantumQuoteVault`** | Post-Quantum Custody Vault & Leaf-Burn Bitmap | [`0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f`](https://elysium.kinetiq.xyz/address/0x1957f8eA5E6bbcF26d5D06C735CF9231FF4Eb05f) |
 | **`QuantumDexRouter`** | Atomic WOTS+ RFQ Settlement & Permissionless Pair Factory | [`0xEd547718Cc99e322fbD777363CeE88a75dD2C06c`](https://elysium.kinetiq.xyz/address/0xEd547718Cc99e322fbD777363CeE88a75dD2C06c) |
 | **`QuantumTokenLocker`** | Post-Quantum WOTS+ ERC-20 Locker & 1-Tx Auto-Pair Hardening | [`0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500`](https://elysium.kinetiq.xyz/address/0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500) |
+| **`QuantumHTLC`** | Zero-Bridge Cross-Chain Atomic Swaps (Native `HYPE` & ERC-20 Keccak256 HTLC) | [`0xC5517de321E85b4199D30EBA3684c99140C0567c`](https://elysium.kinetiq.xyz/address/0xC5517de321E85b4199D30EBA3684c99140C0567c) |
 | **`$QNTM` (`Quantum Dex`)** | Native Protocol ERC-20 Token (`18` Decimals) | [`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`](https://elysium.kinetiq.xyz/address/0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54) |
 | **Aerodrome CL `kHYPE/WHYPE`** | Live Slipstream 6-word `slot0()` Reference Pool | [`0x180Aa783D1cFFc984CECb27B710686146A8905Db`](https://elysium.kinetiq.xyz/address/0x180Aa783D1cFFc984CECb27B710686146A8905Db) |
 
@@ -92,6 +94,17 @@ Any Montra or Elysium ERC-20 project can harden team, treasury, or liquidity all
 2. **Bind WOTS+ Authority & Timelock** — Configure lock amount, label (up to 64 bytes), unlock timelock (`7d`–`365d` or custom UTC timestamp), optional 1-tx quote pair auto-registration (`MONTRA`, `WHYPE`, `USDC`, or skip), and bind your local WOTS+ Merkle root (`Generate & Download WOTS+ Keyset` in 1 click if none is loaded).
 3. **Approve & Lock On-Chain** — Approve the ERC-20 token (when allowance is below the lock amount) and broadcast `QuantumTokenLocker.createLock(...)`. Balance-delta accounting safely supports standard and fee-on-transfer ERC-20s without ever minting tokens.
 4. **Live Directory & Relayer-Agnostic WOTS+ Actions (`/api/locks`)** — Inspect all live locks, countdowns, remaining balances, Merkle roots, and burned leaf counts. Once unlocked (or anytime for extensions/rotations), sign domain-separated digests (`QUANTUM_LOCKER_UNLOCK_V1`, `QUANTUM_LOCKER_EXTEND_V1`, `QUANTUM_LOCKER_ROTATE_V1`) with an unused WOTS+ leaf to call `withdrawWithWOTS`, `extendUnlockWithWOTS`, or `rotateKeysetWithWOTS` from **any** relayer wallet.
+
+---
+
+## Cross-Chain Atomic Swaps (Zero-Bridge Keccak256 HTLC)
+
+Swap native `HYPE` or any Elysium ERC-20 cross-chain (`Base · 8453`, `Arbitrum · 42161`, `Ethereum · 1`, `HyperEVM · 999`, `Elysium · 99901`) without multisig bridges or ECDSA bridge validators at **`/app?tab=htlc`** (backed by **`QuantumHTLC`** at `0xC5517de321E85b4199D30EBA3684c99140C0567c` and **`GET /api/htlc`**):
+
+1. **Generate Local Preimage or Match Counterparty Hashlock** — Initiators generate a 32-byte CSPRNG `preimage` locally in the browser (never sent on-chain at lock time) and derive `hashlock = keccak256(preimage)`. Responders paste the initiator's 32-byte `hashlock` to lock the matching leg with a shorter timelock.
+2. **Lock Native `HYPE` or ERC-20 On-Chain** — Lock native `HYPE` in 1 transaction via `lockNative(...)`, or approve and lock any Elysium ERC-20 (curated presets `QNTM`, `MONTRA`, `WHYPE`, `USDC`, `kHYPE`, or any custom CA with automatic on-chain metadata lookup) via `lockERC20(...)`. Optional counterparty asset addresses are cleanly padded to `bytes32`.
+3. **Live On-Chain Swap Directory (`/api/htlc`)** — Inspect all live HTLC swaps with filter by `swapId`, `hashlock`, asset, or state (`All` / `Open` / `Claimed` / `Refunded`), live timelock countdowns, target chain badges, and immutable `sender → recipient` links.
+4. **Relayer-Agnostic Claim & Refund** — Anyone can relay `claim(swapId, preimage)` (verified client-side with `keccak256(preimage) === hashlock` before broadcast) or expired `refund(swapId)` once `now >= timelock`. Claimed funds always route to immutable `recipient` and publish `revealedPreimage` on-chain with a 1-click Copy banner so the counterparty can immediately claim their remote-chain leg.
 
 ---
 
@@ -162,10 +175,11 @@ cp .env.example .env.local
 # 2. Run Solidity test suite (7/7 Foundry tests including cross-language parity & replay guards)
 cd contracts && forge test -vv && cd ..
 
-# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ parity, Sealed Private RFQ, & Maker SDK (64/128/256-leaf)
+# 3. Verify 1:1 TypeScript <-> Solidity WOTS+ parity, Sealed Private RFQ, Maker SDK, & live HTLC parity
 npx tsx scripts/test-wots-parity.ts
 npx tsx scripts/test-sealed-rfq.ts
 npx tsx scripts/test-maker-sdk.ts
+npx tsx scripts/test-htlc-parity.ts
 
 # 4. Run production Next.js build (PostgreSQL schema auto-initializes when DATABASE_URL is set)
 npm run build
@@ -182,6 +196,7 @@ curl -s https://qntmdex.fun/api/health
 | `NEXT_PUBLIC_QUANTUM_VAULT_ADDRESS` | Deployed `QuantumQuoteVault` address |
 | `NEXT_PUBLIC_QUANTUM_ROUTER_ADDRESS` | Deployed `QuantumDexRouter` address |
 | `NEXT_PUBLIC_QUANTUM_LOCKER_ADDRESS` | Deployed `QuantumTokenLocker` address (`0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500`) |
+| `NEXT_PUBLIC_QUANTUM_HTLC_ADDRESS` | Deployed `QuantumHTLC` address (`0xC5517de321E85b4199D30EBA3684c99140C0567c`) |
 | `NEXT_PUBLIC_QNTM_X_URL` | Official X link (`https://x.com/QntmDex`) |
 | `NEXT_PUBLIC_QNTM_GITHUB_URL` | Official GitHub repository URL (`https://github.com/QuantumDEX/QuantumDEX`) |
 | `NEXT_PUBLIC_QNTM_TOKEN_CA` | Live `$QNTM` token CA (`0x0c2E2b03D94958B5ae7e5aa25e6AfF4DecE9Be54`) |

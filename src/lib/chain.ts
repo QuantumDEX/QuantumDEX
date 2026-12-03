@@ -96,10 +96,14 @@ function parseConfiguredAddress(raw: string | undefined): Address | null {
 export const DEFAULT_QUANTUM_LOCKER_ADDRESS: Address =
   "0x7957B1f782FF19E08dD09463F0e9fD2E7e67d500";
 
+export const DEFAULT_QUANTUM_HTLC_ADDRESS: Address =
+  "0xC5517de321E85b4199D30EBA3684c99140C0567c";
+
 export interface DeployedContractConfig {
   vaultAddress: Address | null;
   routerAddress: Address | null;
   lockerAddress: Address;
+  htlcAddress: Address;
   deployed: boolean;
 }
 
@@ -121,10 +125,14 @@ export function getContractAddresses(): DeployedContractConfig {
   const lockerAddress =
     parseConfiguredAddress(process.env.NEXT_PUBLIC_QUANTUM_LOCKER_ADDRESS) ??
     DEFAULT_QUANTUM_LOCKER_ADDRESS;
+  const htlcAddress =
+    parseConfiguredAddress(process.env.NEXT_PUBLIC_QUANTUM_HTLC_ADDRESS) ??
+    DEFAULT_QUANTUM_HTLC_ADDRESS;
   return {
     vaultAddress,
     routerAddress,
     lockerAddress,
+    htlcAddress,
     deployed: vaultAddress !== null && routerAddress !== null,
   };
 }

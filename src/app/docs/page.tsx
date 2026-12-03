@@ -15,7 +15,8 @@ import { WOTS_SPEC } from "@/lib/wots";
 export const dynamic = "force-dynamic";
 
 export default function DocsPage() {
-  const { vaultAddress, routerAddress, deployed } = getContractAddresses();
+  const { vaultAddress, routerAddress, lockerAddress, htlcAddress, deployed } =
+    getContractAddresses();
   const githubUrl = getPublicGithubUrl();
   const contributingUrl = `${githubUrl}/blob/main/CONTRIBUTING.md`;
 
@@ -306,6 +307,36 @@ nodeHash = keccak256(0x01 || left  || right)                    //    65 bytes`}
                 )}
               </td>
             </tr>
+            <tr>
+              <td>QuantumTokenLocker</td>
+              <td>PQ WOTS+ ERC-20 Locker &amp; Auto-Pair</td>
+              <td>
+                <a
+                  href={`${ELYSIUM_EXPLORER_URL}/address/${lockerAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+                >
+                  <span>{lockerAddress}</span>
+                  <ExternalLink size={11} />
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td>QuantumHTLC</td>
+              <td>Zero-Bridge Cross-Chain Atomic Swaps (Native HYPE &amp; ERC-20)</td>
+              <td>
+                <a
+                  href={`${ELYSIUM_EXPLORER_URL}/address/${htlcAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+                >
+                  <span>{htlcAddress}</span>
+                  <ExternalLink size={11} />
+                </a>
+              </td>
+            </tr>
           </tbody>
         </table>
       </section>
@@ -328,10 +359,57 @@ curl -s https://qntmdex.fun/api/pairs | jq .
 # 3. Query active WOTS+-signed RFQ quotes (filterable by ?pairId= or ?maker=)
 curl -s https://qntmdex.fun/api/quotes | jq .
 
-# 4. Independently verify a WOTS+ Merkle proof payload against its digest
+# 4. Query live on-chain Cross-Chain Atomic Swaps from QuantumHTLC
+curl -s https://qntmdex.fun/api/htlc | jq .
+
+# 5. Independently verify a WOTS+ Merkle proof payload against its digest
 curl -s -X POST https://qntmdex.fun/api/verify \\
   -H "Content-Type: application/json" \\
   -d '{"digest":"0x...","pubSeed":"0x...","expectedRoot":"0x...","proof":{"leafIndex":0,"signature":["0x..."],"merklePath":["0x..."]}}'`}</pre>
+      </section>
+
+      {/* SECTION 5B: CROSS-CHAIN ATOMIC SWAPS (QUANTUM HTLC) */}
+      <section className="docs-section">
+        <h2 className="docs-h2">5B. Cross-Chain Atomic Swaps (QuantumHTLC)</h2>
+        <p className="docs-p">
+          <code>QuantumHTLC</code> (<code>{htlcAddress}</code>) enables trustless
+          cross-chain atomic swaps between Elysium ({ELYSIUM_CHAIN_ID}) and target
+          chains (<code>Base · 8453</code>, <code>Arbitrum · 42161</code>,{" "}
+          <code>Ethereum · 1</code>, <code>HyperEVM · 999</code>,{" "}
+          <code>Elysium · 99901</code>) with zero bridge multisigs and zero ECDSA
+          signature recovery. Open{" "}
+          <Link href="/app?tab=htlc" style={{ textDecoration: "underline" }}>
+            <code>/app?tab=htlc</code>
+          </Link>{" "}
+          to lock native <code>HYPE</code> (<code>lockNative</code>) or any ERC-20
+          token (<code>lockERC20</code>) under a 256-bit <code>keccak256</code>{" "}
+          hashlock:
+        </p>
+        <ul style={{ margin: "8px 0 0", paddingLeft: "20px", lineHeight: 1.7, fontSize: "14px" }}>
+          <li>
+            <strong>Initiator / Responder Hashlock Modes:</strong> Initiators
+            generate a 32-byte CSPRNG <code>preimage</code> locally in the browser
+            (never sent on-chain at lock time) and share only{" "}
+            <code>hashlock = keccak256(preimage)</code>. Responders paste the
+            counterparty&apos;s <code>hashlock</code> to lock the matching leg with a
+            shorter timelock.
+          </li>
+          <li>
+            <strong>Relayer-Agnostic Claim &amp; Refund:</strong> Anyone can relay{" "}
+            <code>claim(swapId, preimage)</code> or expired <code>refund(swapId)</code>{" "}
+            once <code>block.timestamp &gt;= timelock</code>. Funds transfer strictly
+            to immutable <code>recipient</code> on claim (revealing{" "}
+            <code>revealedPreimage</code> on-chain so the counterparty can settle
+            their remote leg) or return strictly to immutable <code>sender</code> on
+            refund.
+          </li>
+          <li>
+            <strong>Live On-Chain API (<code>GET /api/htlc</code>):</strong> Reads{" "}
+            <code>swapCount()</code> and <code>getSwaps(0, 100)</code> directly from
+            Elysium RPC, resolving native <code>HYPE</code>, curated tokens, and
+            arbitrary ERC-20 symbols/decimals dynamically.
+          </li>
+        </ul>
       </section>
 
       {/* SECTION 6: OPEN MAKER SDK & 256-KEY DESK GUIDE */}

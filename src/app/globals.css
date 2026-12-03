@@ -1483,6 +1483,100 @@ textarea {
   line-height: 1.5;
 }
 
+.htlc-secret-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(245, 185, 66, 0.1);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #f8d88a;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.htlc-hex-box {
+  padding: 8px 10px;
+  background: #06080b;
+  border: 1px solid #262e39;
+  font-family: var(--font-mono), monospace;
+}
+
+.htlc-hex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  margin-bottom: 5px;
+}
+
+.htlc-hex-val {
+  font-size: 11px;
+  color: var(--stage-chalk);
+  word-break: break-all;
+  line-height: 1.4;
+}
+
+.htlc-chain-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: rgba(124, 92, 255, 0.14);
+  border: 1px solid rgba(124, 92, 255, 0.5);
+  color: #c8b8ff;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.htlc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--stage-grid);
+}
+
+.htlc-status-pill[data-state="open"] {
+  background: rgba(0, 212, 255, 0.12);
+  border-color: rgba(0, 212, 255, 0.5);
+  color: var(--cyan);
+}
+
+.htlc-status-pill[data-state="claimed"] {
+  background: rgba(45, 245, 152, 0.12);
+  border-color: rgba(45, 245, 152, 0.55);
+  color: var(--emerald);
+}
+
+.htlc-status-pill[data-state="expired"] {
+  background: rgba(245, 185, 66, 0.12);
+  border-color: rgba(245, 185, 66, 0.55);
+  color: var(--amber);
+}
+
+.htlc-status-pill[data-state="refunded"] {
+  background: #11161f;
+  border-color: #262e39;
+  color: var(--stage-slate);
+}
+
+.htlc-preimage-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgba(45, 245, 152, 0.08);
+  border: 1px solid rgba(45, 245, 152, 0.45);
+  font-family: var(--font-mono), monospace;
+}
+
 /* ==========================================================================
    DOCS PAGE (/docs)
    ========================================================================== */
