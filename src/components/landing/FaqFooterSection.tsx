@@ -194,14 +194,17 @@ export function FaqFooterSection({ health }: FaqFooterSectionProps) {
               <Link href="/app" className="footer-link">
                 Launch Terminal (/app)
               </Link>
-              <Link href="/app?tab=pairs" className="footer-link">
-                Pair Factory
+              <Link href="/app?tab=locker" className="footer-link">
+                Montra Token Locker
+              </Link>
+              <Link href="/app?tab=htlc" className="footer-link">
+                Cross-Chain Atomic Swaps
               </Link>
               <Link href="/app?tab=verify" className="footer-link">
                 Live WOTS+ Inspector
               </Link>
               <Link href="/docs" className="footer-link">
-                Cryptographic Spec (/docs)
+                Cryptographic Spec &amp; SDK (/docs)
               </Link>
             </div>
           </div>
@@ -240,6 +243,26 @@ export function FaqFooterSection({ health }: FaqFooterSectionProps) {
                   Router: Awaiting Broadcast
                 </span>
               )}
+
+              <a
+                href={explorerAddressUrl(publicConfig.lockerAddress)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-link"
+              >
+                <span>Locker: {truncateHex(publicConfig.lockerAddress, 8, 6)}</span>
+                <ExternalLink size={11} />
+              </a>
+
+              <a
+                href={explorerAddressUrl(publicConfig.htlcAddress)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-link"
+              >
+                <span>HTLC: {truncateHex(publicConfig.htlcAddress, 8, 6)}</span>
+                <ExternalLink size={11} />
+              </a>
 
               <a
                 href={publicConfig.socialXUrl}

@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Shield, Terminal } from "lucide-react";
 import { QuantumParticleStage } from "@/components/QuantumParticleStage";
+import { QuantumProofVisualizer } from "@/components/QuantumProofVisualizer";
+import { ProtocolCommandDeck } from "@/components/ProtocolCommandDeck";
+import { VerifiedContractsStrip } from "@/components/VerifiedContractsStrip";
 import { useStageSync } from "@/components/Providers";
 import { KineticHero } from "@/components/landing/KineticHero";
 import { BlueprintGrid } from "@/components/landing/BlueprintGrid";
@@ -26,30 +29,30 @@ const CHAPTERS = [
   },
   {
     num: "02",
-    eyebrow: "64-LEAF BROWSER KEYSET",
-    headline: "Generate 64 one-time keys locally. Commit one root.",
-    lead: "Spin up a height-6 WOTS+ Merkle tree directly inside your browser using deterministic Keccak256 domain separation. Only the 32-byte Merkle root and pubSeed touch Elysium — private chain preimages never leave your device.",
-    shortTitle: "64-Leaf Browser Keyset",
+    eyebrow: "64 / 128 / 256-LEAF KEYSET",
+    headline: "Generate up to 256 one-time keys locally. Commit one root.",
+    lead: "Spin up a height-6, height-7, or height-8 WOTS+ Merkle tree directly inside your browser or Maker SDK using deterministic Keccak256 domain separation. Only the 32-byte Merkle root and pubSeed touch Elysium.",
+    shortTitle: "256-Leaf Browser & SDK Keyset",
     shortDesc:
       "Single-slot uint256 leaf-burn bitmap guarantees each one-time leaf can never be replayed.",
   },
   {
     num: "03",
-    eyebrow: "HASH-VERIFIED RFQ QUOTES",
-    headline: "67 Winternitz chains. Atomic vault-locked fills.",
-    lead: "Makers sign off-chain RFQ quotes across 64 digest nibbles + 3 checksum nibbles (w=16). Takers settle atomically through QuantumDexRouter while maker proceeds stay quantum-locked inside QuantumQuoteVault.",
-    shortTitle: "Hash-Verified RFQ Quotes",
+    eyebrow: "HASH-VERIFIED & SEALED RFQ",
+    headline: "67 Winternitz chains. Public or AES-256-GCM sealed fills.",
+    lead: "Makers sign off-chain RFQ quotes across 64 digest nibbles + 3 checksum nibbles (w=16) or seal them client-side with Keccak256 commitments and #key= links. Takers settle atomically through QuantumDexRouter.",
+    shortTitle: "Hash-Verified & Sealed RFQ",
     shortDesc:
       "95.2k median gas for full 67-chain WOTS+ verification directly inside the EVM.",
   },
   {
     num: "04",
-    eyebrow: "PERMISSIONLESS PAIR FACTORY",
-    headline: "Launch any TOKEN / pqUSDC or pqHYPE pair on Elysium.",
-    lead: "Deploy permissionless quote pairs on Chain 99901 with zero gatekeepers, live Blockscout verification, and real Aerodrome Slipstream slot0() reference pricing.",
-    shortTitle: "Permissionless Pair Factory",
+    eyebrow: "LOCKS & ZERO-BRIDGE HTLC",
+    headline: "Harden Montra tokens and swap cross-chain with pure hashes.",
+    lead: "Lock any Elysium ERC-20 behind QuantumTokenLocker with 1-tx pair auto-registration, or execute zero-bridge native HYPE and ERC-20 atomic swaps across EVM chains via QuantumHTLC.",
+    shortTitle: "WOTS+ Locks & Atomic Swaps",
     shortDesc:
-      "Create WHYPE, USDC, kHYPE, MONTRA, QNTM, or arbitrary ERC-20 post-quantum quote pairs in one transaction.",
+      "Zero bridge multisigs, zero ECDSA validators, 100% relayer-agnostic claims and unlocks.",
   },
 ] as const;
 
@@ -64,6 +67,7 @@ export default function LandingPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [pairsData, setPairsData] = useState<PairsResponse | null>(null);
   const [loadingPairs, setLoadingPairs] = useState(true);
+  const [proofTriggerNonce, setProofTriggerNonce] = useState(0);
 
   const fetchTelemetry = useCallback(async () => {
     try {
@@ -150,17 +154,32 @@ export default function LandingPage() {
 
   return (
     <>
-      {/* SECTION 01 — LIGHT DESK KINETIC HERO */}
-      <KineticHero health={health} />
+      {/* SECTION 01 — TIGHTENED LIGHT DESK KINETIC HERO */}
+      <KineticHero
+        health={health}
+        onRunLiveProof={() => setProofTriggerNonce((n) => n + 1)}
+      />
 
-      {/* SECTION 02 — DARK 3D PARTICLE THEATER */}
+      {/* HERO CENTERPIECE — LIVE INTERACTIVE KECCAK256 PROOF VISUALIZER */}
+      <QuantumProofVisualizer
+        triggerNonce={proofTriggerNonce}
+        routerAddress={health?.routerAddress}
+      />
+
+      {/* SECTION 02 — LIVE 4-MODULE PROTOCOL COMMAND DECK */}
+      <ProtocolCommandDeck />
+
+      {/* VERIFIED 5-CONTRACT ELYSIUM STRIP */}
+      <VerifiedContractsStrip health={health} />
+
+      {/* SECTION 03 — DARK 3D PARTICLE THEATER */}
       <section
         className="obsidian-stage"
         aria-label="Interactive 3D Post-Quantum Architecture Theater"
       >
         <div className="theater-section-strip">
           <div className="desk-eyebrow-group">
-            <span className="step-square">02</span>
+            <span className="step-square">03</span>
             <span className="step-eyebrow">
               3D PARTICLE ARCHITECTURE THEATER // SCROLL TO MORPH
             </span>
@@ -240,26 +259,26 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* SECTION 03 — INTERACTIVE BLUEPRINT GRID (03.1 / 03.2 / 03.3) */}
+      {/* INTERACTIVE BLUEPRINT GRID */}
       <BlueprintGrid />
 
-      {/* SECTION 04 — LIVE ON-CHAIN PAIRS DIRECTORY */}
+      {/* LIVE ON-CHAIN PAIRS DIRECTORY */}
       <PairsDirectory pairsData={pairsData} loading={loadingPairs} />
 
-      {/* SECTION 05 — EMBEDDED ON-PAGE PQ PAIR BUILDER (#builder) */}
+      {/* EMBEDDED ON-PAGE PQ PAIR BUILDER (#builder) */}
       <PairBuilderSection
         health={health}
         pairsData={pairsData}
         onPairCreated={fetchTelemetry}
       />
 
-      {/* SECTION 06 — SUPPORTED ELYSIUM ASSETS + NEXT UP ROADMAP GRID */}
+      {/* SUPPORTED ELYSIUM ASSETS + NEXT UP ROADMAP GRID */}
       <AssetsRoadmapSection pairsData={pairsData} />
 
       {/* OPEN-SOURCE CONTRIBUTOR CALLOUT */}
       <OpenSourceSection />
 
-      {/* SECTION 07 — FAQ ACCORDION + FULL-BLEED PIXEL-NOISE FOOTER */}
+      {/* FAQ ACCORDION + FULL-BLEED PIXEL-NOISE FOOTER */}
       <FaqFooterSection health={health} />
     </>
   );

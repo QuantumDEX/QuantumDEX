@@ -2,7 +2,15 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, ExternalLink, Terminal } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Play,
+  Shield,
+  Terminal,
+} from "lucide-react";
 import {
   ELYSIUM_CHAIN_ID,
   explorerAddressUrl,
@@ -21,9 +29,10 @@ const SCRAMBLE_GLYPHS = "0123456789ABCDEF#/+_";
 
 interface KineticHeroProps {
   health: HealthResponse | null;
+  onRunLiveProof?: () => void;
 }
 
-export function KineticHero({ health }: KineticHeroProps) {
+export function KineticHero({ health, onRunLiveProof }: KineticHeroProps) {
   const publicConfig = getPublicContractConfig();
   const [headlineIdx, setHeadlineIdx] = useState(0);
   const [displayText, setDisplayText] = useState(
@@ -102,11 +111,6 @@ export function KineticHero({ health }: KineticHeroProps) {
     }
   }
 
-  const routerAddress =
-    health?.routerAddress || publicConfig.routerAddress || "";
-  const vaultAddress =
-    health?.vaultAddress || publicConfig.vaultAddress || "";
-
   const displayLines = displayText.split("\n");
   const line1 = displayLines[0] ?? "";
   const line2 = displayLines[1] ?? "";
@@ -124,7 +128,7 @@ export function KineticHero({ health }: KineticHeroProps) {
             hash: health.wotsSpec?.hash ?? "keccak256",
             winternitzW: health.wotsSpec?.winternitzW ?? 16,
             chains: health.wotsSpec?.chains ?? 67,
-            treeHeight: health.wotsSpec?.defaultTreeHeight ?? 6,
+            maxLeaves: 256,
           },
         },
         null,
@@ -138,6 +142,7 @@ export function KineticHero({ health }: KineticHeroProps) {
             hash: "keccak256",
             winternitzW: 16,
             chains: 67,
+            maxLeaves: 256,
           },
         },
         null,
@@ -150,7 +155,7 @@ export function KineticHero({ health }: KineticHeroProps) {
         <div className="desk-eyebrow-group">
           <span className="desk-step-badge">01</span>
           <span className="desk-eyebrow-label">
-            POST-QUANTUM RFQ DEX · ELYSIUM {ELYSIUM_CHAIN_ID}
+            POST-QUANTUM DEX · ELYSIUM {ELYSIUM_CHAIN_ID} · 5 VERIFIED CONTRACTS
           </span>
         </div>
 
@@ -169,8 +174,8 @@ export function KineticHero({ health }: KineticHeroProps) {
         </div>
       </div>
 
-      <div className="hero-grid">
-        {/* LEFT COLUMN: KINETIC HEADLINE + COPY + CONTRACTS + CTAs */}
+      <div className="hero-grid hero-grid--tight">
+        {/* LEFT COLUMN: KINETIC HEADLINE + TIGHT CT-READY COPY + PRIMARY CTAs */}
         <div className="hero-left">
           <h1
             className="hero-pixel-headline"
@@ -187,149 +192,16 @@ export function KineticHero({ health }: KineticHeroProps) {
             </span>
           </h1>
 
-          <p className="hero-sub">
-            Trade post-quantum RFQ pairs and custody ERC-20 liquidity on Elysium
-            without elliptic-curve signatures. Every maker quote and vault
-            withdrawal is authenticated on-chain via Keccak256 WOTS+ Merkle
-            proofs (67 Winternitz chains, single-use leaf bitmaps).
-          </p>
-
-          {/* INLINE LIVE CONTRACT COPY STRIP */}
-          <div className="hero-contract-strip">
-            <div className="hero-contract-chip">
-              <span className="hero-contract-role">ROUTER</span>
-              <code className="hero-contract-addr">
-                {routerAddress
-                  ? truncateHex(routerAddress, 8, 6)
-                  : "Awaiting Broadcast"}
-              </code>
-              {routerAddress && (
-                <div className="hero-contract-actions">
-                  <button
-                    type="button"
-                    className="hero-icon-btn"
-                    onClick={() => copyValue("router", routerAddress)}
-                    aria-label="Copy QuantumDexRouter address"
-                    title="Copy Router Address"
-                  >
-                    {copiedKey === "router" ? (
-                      <Check size={12} />
-                    ) : (
-                      <Copy size={12} />
-                    )}
-                  </button>
-                  <a
-                    href={explorerAddressUrl(routerAddress)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hero-icon-btn"
-                    aria-label="View QuantumDexRouter on Blockscout"
-                    title="Open Router on Blockscout"
-                  >
-                    <ExternalLink size={12} />
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <div className="hero-contract-chip">
-              <span className="hero-contract-role">VAULT</span>
-              <code className="hero-contract-addr">
-                {vaultAddress
-                  ? truncateHex(vaultAddress, 8, 6)
-                  : "Awaiting Broadcast"}
-              </code>
-              {vaultAddress && (
-                <div className="hero-contract-actions">
-                  <button
-                    type="button"
-                    className="hero-icon-btn"
-                    onClick={() => copyValue("vault", vaultAddress)}
-                    aria-label="Copy QuantumQuoteVault address"
-                    title="Copy Vault Address"
-                  >
-                    {copiedKey === "vault" ? (
-                      <Check size={12} />
-                    ) : (
-                      <Copy size={12} />
-                    )}
-                  </button>
-                  <a
-                    href={explorerAddressUrl(vaultAddress)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hero-icon-btn"
-                    aria-label="View QuantumQuoteVault on Blockscout"
-                    title="Open Vault on Blockscout"
-                  >
-                    <ExternalLink size={12} />
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <div
-              className={`hero-contract-chip hero-contract-chip--qntm ${
-                publicConfig.qntmTokenCa ? "" : "hero-contract-chip--tba"
-              }`}
-            >
-              <span className="hero-contract-role hero-contract-role--qntm">
-                $QNTM CA
-              </span>
-              {publicConfig.qntmTokenCa ? (
-                <>
-                  <code className="hero-contract-addr">
-                    {truncateHex(publicConfig.qntmTokenCa, 8, 6)}
-                  </code>
-                  <div className="hero-contract-actions">
-                    <button
-                      type="button"
-                      className="hero-icon-btn"
-                      onClick={() =>
-                        copyValue("qntm", publicConfig.qntmTokenCa!)
-                      }
-                      aria-label="Copy $QNTM token address"
-                      title="Copy $QNTM CA"
-                    >
-                      {copiedKey === "qntm" ? (
-                        <Check size={12} />
-                      ) : (
-                        <Copy size={12} />
-                      )}
-                    </button>
-                    <a
-                      href={explorerAddressUrl(publicConfig.qntmTokenCa)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hero-icon-btn"
-                      aria-label="View $QNTM token on Elysium Blockscout"
-                      title="Open $QNTM on Blockscout"
-                    >
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <code className="hero-contract-addr hero-contract-addr--tba">
-                    CA · TBA (LAUNCHING SOON)
-                  </code>
-                  <div className="hero-contract-actions">
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
-                      className="hero-icon-btn hero-icon-btn--muted"
-                      aria-label="$QNTM Contract Address launching soon"
-                      title="CA launching soon"
-                    >
-                      <Copy size={12} />
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+          <div className="hero-kicker-headline">
+            Quantum-Resistant Quote Pairs, Locks &amp; Atomic Swaps on Elysium
           </div>
+
+          <p className="hero-sub">
+            Zero secp256k1 custody risk. Trade hash-authenticated RFQ pairs,
+            harden Montra ERC-20s behind WOTS+ timelocks, seal private OTC
+            quotes with AES-256-GCM, and execute zero-bridge cross-chain atomic
+            swaps — verified purely by Keccak256.
+          </p>
 
           {/* PRIMARY KEYCAP CTA ROW */}
           <div className="hero-cta-row">
@@ -338,11 +210,69 @@ export function KineticHero({ health }: KineticHeroProps) {
               <span>Launch Terminal</span>
               <ArrowRight size={14} />
             </Link>
-            <a href="#builder" className="btn-desk-secondary">
-              <span className="keycap keycap--emerald">C</span>
-              <span>Create PQ Pair</span>
-            </a>
+
+            <Link href="/app?tab=locker" className="btn-desk-secondary">
+              <span className="keycap keycap--amber">L</span>
+              <Shield size={13} />
+              <span>Harden Montra Token</span>
+            </Link>
+
+            <button
+              type="button"
+              className="btn-desk-proof"
+              onClick={() => {
+                onRunLiveProof?.();
+                const target = document.getElementById("live-proof");
+                target?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              <Play size={13} />
+              <span>Run Live Proof</span>
+            </button>
           </div>
+
+          {/* COMPACT $QNTM CA QUICK CHIP */}
+          {publicConfig.qntmTokenCa && (
+            <div className="hero-contract-strip">
+              <div className="hero-contract-chip hero-contract-chip--qntm">
+                <span className="hero-contract-role hero-contract-role--qntm">
+                  $QNTM CA
+                </span>
+                <code className="hero-contract-addr">
+                  {truncateHex(publicConfig.qntmTokenCa, 10, 6)}
+                </code>
+                <div className="hero-contract-actions">
+                  <button
+                    type="button"
+                    className="hero-icon-btn"
+                    onClick={() => copyValue("qntm", publicConfig.qntmTokenCa!)}
+                    aria-label="Copy $QNTM token address"
+                    title="Copy $QNTM CA"
+                  >
+                    {copiedKey === "qntm" ? (
+                      <Check size={12} />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                  </button>
+                  <a
+                    href={explorerAddressUrl(publicConfig.qntmTokenCa)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hero-icon-btn"
+                    aria-label="View $QNTM token on Elysium Blockscout"
+                    title="Open $QNTM on Blockscout"
+                  >
+                    <ExternalLink size={12} />
+                  </a>
+                </div>
+              </div>
+              <a href="#verified-contracts" className="hero-contracts-jump">
+                <span>5 Verified Contracts on Elysium 99901</span>
+                <ArrowRight size={12} />
+              </a>
+            </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN: RETRO CLI TERMINAL PREVIEW CARD */}
@@ -413,7 +343,7 @@ export function KineticHero({ health }: KineticHeroProps) {
             <rect x="5" y="10" width="4" height="2" fill="#111315" />
             <rect x="5" y="4" width="4" height="4" fill="#00d4ff" />
           </svg>
-          <span>KECCAK256 WOTS+ CUSTODY</span>
+          <span>WOTS+ 67-CHAIN CUSTODY</span>
         </div>
 
         <div className="hero-tagline-item">
@@ -434,7 +364,7 @@ export function KineticHero({ health }: KineticHeroProps) {
             <rect x="4" y="3" width="6" height="1" fill="#111315" />
             <rect x="2" y="8" width="10" height="1" fill="#111315" />
           </svg>
-          <span>64-LEAF BROWSER MERKLE TREES</span>
+          <span>256-KEY TREES &amp; MAKER SDK</span>
         </div>
 
         <div className="hero-tagline-item">
@@ -452,7 +382,7 @@ export function KineticHero({ health }: KineticHeroProps) {
             <rect x="3" y="8" width="2" height="4" fill="#00d4ff" />
             <rect x="1" y="9" width="2" height="2" fill="#00d4ff" />
           </svg>
-          <span>ATOMIC VAULT-LOCKED RFQ</span>
+          <span>SEALED PRIVATE RFQ</span>
         </div>
 
         <div className="hero-tagline-item">
@@ -463,10 +393,18 @@ export function KineticHero({ health }: KineticHeroProps) {
             shapeRendering="crispEdges"
             aria-hidden="true"
           >
-            <rect x="2" y="2" width="10" height="10" fill="none" stroke="#111315" strokeWidth="2" />
+            <rect
+              x="2"
+              y="2"
+              width="10"
+              height="10"
+              fill="none"
+              stroke="#111315"
+              strokeWidth="2"
+            />
             <rect x="5" y="5" width="4" height="4" fill="#2df598" />
           </svg>
-          <span>PERMISSIONLESS PAIR FACTORY</span>
+          <span>ZERO-BRIDGE ATOMIC SWAPS</span>
         </div>
       </div>
     </section>
